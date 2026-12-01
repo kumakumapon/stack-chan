@@ -54,7 +54,7 @@ export function createMcpHttpClient(options: McpHttpClientOptions): McpToolClien
     await call('initialize', {
       protocolVersion,
       capabilities: {},
-      clientInfo: { name: 'stackchan-conversation-gateway', version: '0.1.0' },
+      clientInfo: { name: 'stackchan-conversation-gateway', version: '0.2.0' },
     })
   }
 
