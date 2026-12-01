@@ -26,7 +26,10 @@ function createReleaseFixture(version = '1.0.0') {
       JSON.stringify({ version, packages: { '': { version } } }),
     )
   }
-  writeFileSync(path.join(rootDirectory, 'web', 'flash', 'manifest_esp32_fixture.json'), JSON.stringify({ version }))
+  writeFileSync(
+    path.join(rootDirectory, 'web', 'flash', 'manifest_esp32_m5stackchan_cores3.json'),
+    JSON.stringify({ version }),
+  )
   writeFileSync(path.join(rootDirectory, 'docs/release-notes', `v${version}.md`), '# Release notes\n')
   writeFileSync(path.join(rootDirectory, '.changeset', 'README.md'), '# Changesets\n')
 
@@ -54,13 +57,22 @@ test('validateRelease rejects mismatched versions', () => {
 test('validateRelease rejects a mismatched web flash manifest version', () => {
   const rootDirectory = createReleaseFixture()
   writeFileSync(
-    path.join(rootDirectory, 'web', 'flash', 'manifest_esp32_fixture.json'),
+    path.join(rootDirectory, 'web', 'flash', 'manifest_esp32_m5stackchan_cores3.json'),
     JSON.stringify({ version: '0.1.0' }),
   )
   assert.throws(
     () => validateRelease(rootDirectory, 'v1.0.0'),
-    /web[/\\]flash[/\\]manifest_esp32_fixture\.json version is 0\.1\.0/,
+    /web[/\\]flash[/\\]manifest_esp32_m5stackchan_cores3\.json version is 0\.1\.0/,
   )
+})
+
+test('validateRelease rejects a web installer manifest without a bundled target', () => {
+  const rootDirectory = createReleaseFixture()
+  writeFileSync(
+    path.join(rootDirectory, 'web', 'flash', 'manifest_esp32_retired.json'),
+    JSON.stringify({ version: '1.0.0' }),
+  )
+  assert.throws(() => validateRelease(rootDirectory, 'v1.0.0'), /must match the firmware bundle targets/)
 })
 
 test('validateRelease rejects unconsumed Changesets', () => {

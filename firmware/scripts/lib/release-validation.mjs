@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { firmwareBundleTargets } from './firmware-bundle.mjs'
 
 const VERSIONED_PACKAGES = [
   'firmware/package.json',
@@ -33,8 +34,14 @@ export function validateRelease(rootDirectory, tag) {
   const flashManifestNames = readdirSync(flashManifestDirectory).filter((name) =>
     /^manifest_esp32_.*\.json$/.test(name),
   )
-  if (flashManifestNames.length === 0) {
-    throw new Error('web flash manifests are missing')
+  const expectedNames = firmwareBundleTargets.map(({ bundleId }) => `manifest_esp32_${bundleId}.json`)
+  if (
+    flashManifestNames.length !== expectedNames.length ||
+    expectedNames.some((name) => !flashManifestNames.includes(name))
+  ) {
+    throw new Error(
+      `web flash manifests must match the firmware bundle targets: expected ${expectedNames}, found ${flashManifestNames}`,
+    )
   }
   for (const name of flashManifestNames) {
     const relativePath = path.join('web', 'flash', name)

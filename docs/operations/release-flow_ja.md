@@ -46,6 +46,22 @@ version とリリースノートはリリースブランチ上で更新します
 安定版の `vX.Y.Z` タグをpushすると、バージョンを検証してfirmware bundleを再構築し、GitHub Releaseの成果物を公開します。
 リリース pull request の自動作成と、ファームウェアへの製品version埋め込みは今後の作業です。
 
+### このforkで最初の安定版を準備する場合
+
+`main` が存在しない初回は、確定した `develop` の40桁SHAから `release/v2.0.0` を作る。
+このブランチ宛てのPRでFirmware・Webを2.0.0、Daily Workshopの変更を含む独立パッケージのGatewayを0.2.0にし、
+47件のChangesetをリリースノートに反映する。CoreS3専用化と旧連携の廃止がmajorの根拠になる。
+
+準備PRをリリースブランチへマージしたコミットを実機候補とする。Release、Build、Bundle、Gatewayを
+そのブランチで手動実行し、各runの `head_sha` が候補と一致することを確認する。
+ReleaseのActions artifactには候補のZIPとSHA-256が入る。Bundleの `web-dist` と `firmware-bundle` は
+同じrunから取得し、後者をWebの `flash/tech.moddable.stackchan/` に置くと候補をlocalhostで実機試験に使える。
+判定と証跡は準備PRに記録する。[リリース前実機テスト](./release-device-test_ja.md)
+
+最初の `main` の起点は、実機受け入れに合格し公開を決定した候補のSHAそのものとする。
+`main` 作成時のpushは安定版Pagesを更新するため、作成は公開判断後に行う。タグも同じSHAに付ける。
+次のリリースからは上の通常手順を用いる。
+
 ## GitHub Pages
 
 GitHub Pagesは`gh-pages`ブランチ内で安定版と開発版を別のディレクトリへ配置します。

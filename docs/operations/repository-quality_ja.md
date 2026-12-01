@@ -38,16 +38,29 @@ Pythonの整形・静的解析はBiomeの対象外で、現状は上記の動作
 - Renovateはfirmware / web / gatewayを別グループにし、lockfile更新も分離する。
   通常npm更新の7日待機、major更新のDashboard承認、自動マージ無効を維持する。
 
-2026-11-17の公開Issue検索ではDependency Dashboardは見つからなかった。
-設定に`dependencyDashboard: true`を明示したが、これはRenovate Appのインストール・稼働を保証しない。
-管理者はAppのリポジトリアクセスと実行ログを確認し、初回実行後にDashboard / 更新PRが作成されることを確認する。
-Appの管理設定は本PRのコード変更の対象外。
+### Renovate App の稼働確認
 
-監査追加時にFirmwareツール用の推移依存（gRPC、XML parser、brace-expansion、Markdown parser）を更新し、
-High / Criticalは0件にした。2026-11-17時点でModerateが6件残る
-（glob / rimraf / google-gaxとTypeDoc / plugin / minimatch）。
-`--audit-level=high`は維持し、残りは上流の対応版と互換性を確認して別途更新する。
-`npm audit fix --force`によるTypeDocのmajorダウングレードは行わない。
+このリポジトリはforkのため、ルートの `renovate.json` に `forkProcessing: "enabled"` を指定する。
+Mend Appに全リポジトリを許可した場合も、forkの自動検出ではこのファイル名が必要になる。[Renovateのfork処理](https://docs.renovatebot.com/configuration-options/#forkprocessing)
+
+1. 所有者の [Installed GitHub Apps](https://github.com/settings/installations) で **Mend Renovate** の Configure を開き、All repositories または選択済みの `kumakumapon/stack-chan` を確認する。
+2. [Mendのリポジトリ別ジョブ](https://developer.mend.io/github/kumakumapon/stack-chan) で最新ジョブの日時・結果と、`develop` の設定を読めたかを確認する。
+3. [Dependency Dashboard](https://github.com/kumakumapon/stack-chan/issues?q=is%3Aissue+%22Dependency+Dashboard%22+in%3Atitle) と [RenovateのPR履歴](https://github.com/kumakumapon/stack-chan/pulls?q=is%3Apr+author%3Aapp%2Frenovate) を照合する。
+
+2026-12-01の確認時点で、公開Dashboard・更新PRはともに0件だった。管理者のApp選択範囲とMendの直近ジョブは未確認。
+
+### Firmware 開発依存の監査
+
+2026-12-01に `cross-spawn` を7.1.2へ更新した。音声素材の生成に使う `@google-cloud/text-to-speech` は
+Node 22対応の7.2.0へ更新し、`google-gax` 6系から旧 `rimraf` / `glob` への依存を解消した。
+ローカルgRPCで生成スクリプトと同じ日本語の `synthesizeSpeech` 要求と `audioContent` の受信を確認した。
+
+更新後の `npm audit` はFirmwareでModerate 3件、Web・Gatewayで0件。High・Criticalは全領域で0件。
+残る3件は1件の [minimatch advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249) が
+`minimatch`、`typedoc`、`typedoc-plugin-markdown` に伝播したもの。
+TypeDoc 0.28.20の依存範囲は `^10.2.5`、修正版は11.0.1以降である。
+TypeDocが修正版を許容した時点で更新し、`firmware` で `npm ls minimatch` と
+`npm run generate-apidoc` を確認する。CIの監査基準は `--audit-level=high`。
 
 ## 次回リリースでの整理
 
