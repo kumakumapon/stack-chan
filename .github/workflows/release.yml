@@ -1,9 +1,11 @@
 name: Release Stack-chan
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - main
+      - 'release/v*'
     paths:
       - "firmware/**"
       - "web/**"

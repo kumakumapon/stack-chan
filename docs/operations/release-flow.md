@@ -38,6 +38,20 @@ The expected release path is:
 
 Changesets are configured with `develop` as the release base branch. Version bumps and release notes are prepared on the release branch. Record the candidate commit and hardware results in the release pull request using the [physical-device release checklist](./release-device-test_ja.md). A stable `vX.Y.Z` tag validates the versions, rebuilds the firmware bundle, and publishes the GitHub Release assets. Automated release pull requests and firmware product-version embedding remain future work.
 
+### First stable release of this fork
+
+For the first stable release of this fork, cut `release/v2.0.0` from the selected
+`develop` SHA and review version metadata and all 47 pending Changesets in a PR
+to that branch. The CoreS3-only distribution and retired integrations require
+firmware and Web 2.0.0. The independent Gateway package advances to 0.2.0.
+Run Release, Build, Bundle and Gateway on the merged candidate SHA. Release
+produces a ZIP and SHA-256. To flash from localhost, unpack the same Bundle
+run's `web-dist` and place its `firmware-bundle` in `flash/tech.moddable.stackchan/`.
+Record the [hardware acceptance](./release-device-test_ja.md) against that SHA
+in the preparation PR. After acceptance and the decision to publish, create
+the initial `main` at the accepted SHA and tag that commit. Creating `main`
+can update stable Pages. Subsequent releases follow the normal branch model.
+
 ## GitHub Pages
 
 GitHub Pages keeps stable and development artifacts in separate directories on the `gh-pages` branch.
