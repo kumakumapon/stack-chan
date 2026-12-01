@@ -54,12 +54,19 @@ version とリリースノートはリリースブランチ上で更新します
 
 準備PRをリリースブランチへマージしたコミットを実機候補とする。Release、Build、Bundle、Gatewayを
 そのブランチで手動実行し、各runの `head_sha` が候補と一致することを確認する。
-ReleaseのActions artifactには候補のZIPとSHA-256が入る。Bundleの `web-dist` と `firmware-bundle` は
-同じrunから取得し、後者をWebの `flash/tech.moddable.stackchan/` に置くと候補をlocalhostで実機試験に使える。
-判定と証跡は準備PRに記録する。[リリース前実機テスト](./release-device-test_ja.md)
+同じSHAでもReleaseとBundleは別々にコンパイルする。実機の書き込みにはReleaseの候補ZIPを使用し、
+Bundleからは同じSHAの `web-dist` を取得する。両方のActions artifactを展開した後、次の手順で
+Releaseのチェックサムで確認したバイナリとWebの書き込み元を揃える。
+
+1. 候補ZIPと同梱の `.sha256` を同じディレクトリに置き、`sha256sum --check stack-chan-firmware-v2.0.0.zip.sha256` を実行する。
+2. `web-dist` を空のディレクトリへ展開し、その中の `flash/` に、チェックサムが一致した内側のZIPを展開する。
+   `flash/tech.moddable.stackchan/m5stackchan_cores3/` にZIPと同じ3つの `.bin` があることを確認する。
+3. `web-dist` の展開先で `python3 -m http.server --bind 127.0.0.1 8000` を起動し、`http://localhost:8000/flash/` で書き込む。
+
+判定・候補SHA・Releaseのrun URL・ZIPのSHA-256は準備PRに記録する。[リリース前実機テスト](./release-device-test_ja.md)
 
 最初の `main` の起点は、実機受け入れに合格し公開を決定した候補のSHAそのものとする。
-`main` 作成時のpushは安定版Pagesを更新するため、作成は公開判断後に行う。タグも同じSHAに付ける。
+`main` 作成時のpushは安定版Pagesを更新するため、作成は公開判断後に行う。現行のタグworkflowと安定版Pagesは再ビルドするため、公開前に受け入れ済みのバイナリを配布できることを確認する。そのうえでタグも同じSHAに付ける。
 次のリリースからは上の通常手順を用いる。
 
 ## GitHub Pages
