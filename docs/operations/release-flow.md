@@ -45,10 +45,16 @@ For the first stable release of this fork, cut `release/v2.0.0` from the selecte
 to that branch. The CoreS3-only distribution and retired integrations require
 firmware and Web 2.0.0. The independent Gateway package advances to 0.2.0.
 Run Release, Build, Bundle and Gateway on the merged candidate SHA. Release
-produces a ZIP and SHA-256. To flash from localhost, unpack the same Bundle
-run's `web-dist` and place its `firmware-bundle` in `flash/tech.moddable.stackchan/`.
+produces a ZIP and SHA-256. Release and Bundle compile firmware independently, even for the same commit.
+For a localhost flash, unpack Bundle's `web-dist` for the candidate SHA into an
+empty directory. Verify the inner Release ZIP with its supplied SHA-256, then
+extract that ZIP into the site's `flash/` directory. It places the three tested
+binaries in `flash/tech.moddable.stackchan/m5stackchan_cores3/`. Serve the site
+root with `python3 -m http.server --bind 127.0.0.1 8000` and open `http://localhost:8000/flash/`.
 Record the [hardware acceptance](./release-device-test_ja.md) against that SHA
-in the preparation PR. After acceptance and the decision to publish, create
+and record the Release run and ZIP SHA-256 in the preparation PR. The tag and
+stable Pages workflows rebuild firmware. Verify that the accepted binaries will
+be distributed before publication. After acceptance and the decision to publish, create
 the initial `main` at the accepted SHA and tag that commit. Creating `main`
 can update stable Pages. Subsequent releases follow the normal branch model.
 
