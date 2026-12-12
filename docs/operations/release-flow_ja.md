@@ -64,14 +64,14 @@ push後に失敗した場合は各ref、ReleaseとPagesの状態を確認し、�
 
 ### 初回 v2.0.0
 
-[準備PR #105](https://github.com/kumakumapon/stack-chan/pull/105)の候補は `release/v2.0.0` の `d8769e094083ee8eb9073adb8bb0c2ba3be2fa9d` です。
-47件のChangesetを整理し、Firmware・Webは2.0.0、Gatewayは0.2.0です。
-[Release](https://github.com/kumakumapon/stack-chan/actions/runs/46669408822)と[Bundle](https://github.com/kumakumapon/stack-chan/actions/runs/46669424931)の元のartifactは2027年3月1日（UTC）に失効予定です。
-この候補で合格し公開を決定した場合、最初の `main` と `v2.0.0` は両方ともこのSHAを指します。
+[準備PR #110](https://github.com/kumakumapon/stack-chan/pull/110)の候補は `release/v2.0.0` の `444df3ae40962d065c2e11e6d835d0fe5c082350` です。
+旧候補 `d8769e09` では、Webインストーラーが空のファイルを含む書き込みを成功と表示する場合がありました。新候補では書き込み前に中止します。
+また、Gatewayの実行時依存にHighの勧告があったため、実機受け入れ前にGatewayとWebのjsdomが使う `ws` を8.23.2に更新しました。
+Firmware・Webは2.0.0、Gatewayは0.2.0のままです。[リリースノート](https://github.com/kumakumapon/stack-chan/blob/444df3ae40962d065c2e11e6d835d0fe5c082350/docs/release-notes/v2.0.0.md)では凍結時の47件のChangesetと凍結後の修正を分けています。
 
-2026年12月12日の候補の監査では、Webのjsdom経由とGatewayの実行時依存の `ws` にHighが各1件あります。
-[`develop` の修正 #107](https://github.com/kumakumapon/stack-chan/pull/107)はこのSHAに含まれません。
-公開判断ではタグから取得できるソースの依存も確認します。修正を取り込んだ候補に切り替える場合は、SHAと成果物を更新してから実機で検証します。
+[Release](https://github.com/kumakumapon/stack-chan/actions/runs/48992280166)と[Bundle](https://github.com/kumakumapon/stack-chan/actions/runs/48992279977)の元のartifactは2027年3月12日（UTC）に失効予定です。
+同じSHAの[Build](https://github.com/kumakumapon/stack-chan/actions/runs/48992280326)と[Gateway](https://github.com/kumakumapon/stack-chan/actions/runs/48992280571)も確認し、新しいZIPでの実機結果を準備PR #110に記録します。
+この候補で合格し公開を決定した場合、最初の `main` と `v2.0.0` は両方ともこのSHAを指します。
 
 **初回の `main` とタグを直接pushせず、古い `main` 上でBundleを手動実行しないでください。**
 この候補には再ビルドして公開する旧workflowが含まれます。PromoteはActionsの `GITHUB_TOKEN` でrefを作成し、旧workflowの連鎖起動を防ぎます。個人トークンに置き換えず、以後も `develop` の公開手順を参照してください。

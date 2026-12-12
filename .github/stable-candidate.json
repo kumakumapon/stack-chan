@@ -1,20 +1,20 @@
 {
   "tag": "v2.0.0",
-  "commit": "d8769e094083ee8eb9073adb8bb0c2ba3be2fa9d",
+  "commit": "444df3ae40962d065c2e11e6d835d0fe5c082350",
   "release": {
-    "run": 46669408822,
-    "artifact": 15499478222,
-    "digest": "sha256:33465ac3cec4ee4f0032c94a01e64f563a85cee4ca9e7f40bb097e83f1c36e40"
+    "run": 48992280166,
+    "artifact": 16624855602,
+    "digest": "sha256:ae35b9404a0139d80cc8534952759a168e43743c508ad22a6abcf5b00bd7d01a"
   },
   "web": {
-    "run": 46669424931,
-    "artifact": 15499098679,
-    "digest": "sha256:d980912e2769d3ae2ddf1e818235e1a6a01252a1fdf04c3d24022a72912143bd"
+    "run": 48992279977,
+    "artifact": 16624810493,
+    "digest": "sha256:eb44456a28cc9eea769bff95dc22b6663823dbca2e9335dd512ba24f29676465"
   },
-  "zipSha256": "1fa1f4778bbbf1c65565014bbd58f5a2b62eb863c252f99e694220b4bf73da51",
+  "zipSha256": "a1932d0804b1c5be7f14d667b29fe3412e2cad9ba4071fef3f0d52155d013c81",
   "binaries": {
-    "bootloader.bin": "c4a91d73a329fa1403af81a386d0fa84be8ad0f8d456ab89390636e1edcfa0e3",
+    "bootloader.bin": "6ee2ae9e0157bd9061c35b0f91fe7c3944c73ec0bfa5ccde16f25092ca501ad3",
     "partition-table.bin": "5150c0619b8d0467983ab64faa89fdb5109efe51ef6442687bc7b9cb40e7fddd",
-    "xs_esp32.bin": "e52b08b07578426805d0d705c711d82ed1c10f6fe6cfda9a201bf99a2922aa35"
+    "xs_esp32.bin": "2bf3889b951aec4cf83ca7d5ba783ccb61c02f6693d29621b7161d6174379731"
   }
 }
