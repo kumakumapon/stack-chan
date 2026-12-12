@@ -57,6 +57,8 @@ Promote pushes the initial `main`, stable tag and `gh-pages` update in one trans
 
 [Preparation PR #105](https://github.com/kumakumapon/stack-chan/pull/105) produced `d8769e094083ee8eb9073adb8bb0c2ba3be2fa9d` on `release/v2.0.0`. It accounts for 47 Changesets with firmware and Web 2.0.0 and Gateway 0.2.0. The original [Release](https://github.com/kumakumapon/stack-chan/actions/runs/46669408822) and [Bundle](https://github.com/kumakumapon/stack-chan/actions/runs/46669424931) artifacts expire on March 1, 2027 UTC. If this candidate passes and publication is approved, both initial `main` and `v2.0.0` point to that exact SHA.
 
+The December 12, 2026 audit of this frozen source found one High finding each for `ws` via Web's jsdom and as a Gateway runtime dependency. [The fix on `develop` in #107](https://github.com/kumakumapon/stack-chan/pull/107) is absent from this SHA. Include the dependencies in the tagged source in the publication decision. If incorporating the fix, pin the new candidate SHA and artifacts before testing on hardware.
+
 **Avoid pushing the initial `main` or tag directly or running Bundle manually on that legacy `main`.** This frozen commit includes older workflows that rebuild and publish. Promote creates refs with the Actions `GITHUB_TOKEN` to prevent those workflows from running. Keep that token in place and use the release instructions on `develop`.
 
 ## GitHub Pages

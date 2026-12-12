@@ -201,11 +201,24 @@ esac
         self.assertEqual(git("ls-remote", "origin", "refs/heads/main", "refs/tags/*"), "")
         self.assertEqual(git("rev-parse", "origin/gh-pages"), self.record["commit"])
         env["ACCEPTED_ZIP_SHA256"] = self.record["zipSha256"]
-        for _ in range(2):
+        # A conflicting draft must stop the operation before any refs change.
+        assets = self.root / "assets"
+        assets.mkdir()
+        (assets / self.zip.name).write_bytes(b"conflicting draft")
+        self.assertNotEqual(publish().returncode, 0)
+        self.assertEqual(git("ls-remote", "origin", "refs/heads/main", "refs/tags/*"), "")
+        self.assertEqual(git("rev-parse", "origin/gh-pages"), self.record["commit"])
+        (assets / self.zip.name).unlink()
+        assets.rmdir()
+        for scenario in ["first release", "partial draft", "already published"]:
+            if scenario == "partial draft":
+                (self.root / "published").unlink()
+                (assets / (self.zip.name + ".sha256")).unlink()
             result = publish()
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((self.root / "published").exists())
-            self.assertEqual((self.root / "assets" / self.zip.name).read_bytes(), self.zip.read_bytes())
+            self.assertEqual((assets / self.zip.name).read_bytes(), self.zip.read_bytes())
+            self.assertTrue((assets / (self.zip.name + ".sha256")).is_file())
             git("fetch", "-q", "--tags", "origin")
             for ref in ["origin/main", "refs/tags/v2.0.0"]:
                 self.assertEqual(git("rev-parse", ref), self.record["commit"])
@@ -216,5 +229,5 @@ esac
                 )
             shutil.copytree(self.root / "pages/web", self.output / "web")
             git("worktree", "remove", "pages")
-        (self.root / "assets" / self.zip.name).write_bytes(b"mismatch")
+        (assets / self.zip.name).write_bytes(b"mismatch")
         self.assertNotEqual(publish().returncode, 0)

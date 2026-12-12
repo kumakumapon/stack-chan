@@ -35,23 +35,24 @@ fi
 
 # A retry may complete an interrupted draft. Never replace uploaded assets.
 assets=("prepared/release/stack-chan-firmware-$tag.zip" "prepared/release/stack-chan-firmware-$tag.zip.sha256")
+expected_assets=$(jq -n --arg name "$(basename "${assets[0]}")" --arg zip "sha256:$expected" \
+  --arg checksum "sha256:$(sha256sum "${assets[1]}" | cut -d' ' -f1)" \
+  '{($name): $zip, ($name + ".sha256"): $checksum}')
 verify_assets() {
-  local file hash
-  jq -e '(.assets | length) == 2' <<< "$1" > /dev/null
-  for file in "${assets[@]}"; do
-    hash=$(sha256sum "$file" | cut -d' ' -f1)
-    jq -e --arg name "$(basename "$file")" --arg digest "sha256:$hash" \
-      'any(.assets[]; .name == $name and .digest == $digest)' <<< "$1" > /dev/null
-  done
+  jq -e --argjson expected "$expected_assets" --arg mode "${2:-complete}" '
+    all(.assets[]; .digest != null and .digest == $expected[.name]) and
+    ((.draft and $mode == "resume") or ([.assets[].name] | sort) == ($expected | keys))
+  ' <<< "$1" > /dev/null || {
+    echo "Unexpected Release assets for $tag. Check filenames and SHA-256 digests." >&2
+    exit 1
+  }
 }
 
 release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
   --jq ".[] | select(.tag_name == \"$tag\") | .id")
 if [[ -n "$release_id" ]]; then
   release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")
-  if [[ $(jq -r .draft <<< "$release") == false ]]; then
-    verify_assets "$release"
-  fi
+  verify_assets "$release" resume
 fi
 
 git worktree add --detach pages refs/remotes/origin/gh-pages

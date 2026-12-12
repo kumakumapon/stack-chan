@@ -69,6 +69,10 @@ push後に失敗した場合は各ref、ReleaseとPagesの状態を確認し、�
 [Release](https://github.com/kumakumapon/stack-chan/actions/runs/46669408822)と[Bundle](https://github.com/kumakumapon/stack-chan/actions/runs/46669424931)の元のartifactは2027年3月1日（UTC）に失効予定です。
 この候補で合格し公開を決定した場合、最初の `main` と `v2.0.0` は両方ともこのSHAを指します。
 
+2026年12月12日の候補の監査では、Webのjsdom経由とGatewayの実行時依存の `ws` にHighが各1件あります。
+[`develop` の修正 #107](https://github.com/kumakumapon/stack-chan/pull/107)はこのSHAに含まれません。
+公開判断ではタグから取得できるソースの依存も確認します。修正を取り込んだ候補に切り替える場合は、SHAと成果物を更新してから実機で検証します。
+
 **初回の `main` とタグを直接pushせず、古い `main` 上でBundleを手動実行しないでください。**
 この候補には再ビルドして公開する旧workflowが含まれます。PromoteはActionsの `GITHUB_TOKEN` でrefを作成し、旧workflowの連鎖起動を防ぎます。個人トークンに置き換えず、以後も `develop` の公開手順を参照してください。
 
