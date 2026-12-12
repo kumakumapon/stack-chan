@@ -26,37 +26,38 @@ main <- release/* <- develop <- feat/* | fix/*
 
 ## Releases
 
-Releases move a frozen and reviewed `develop` snapshot to `main` through a release branch.
+1. Merge the intended changes into `develop`, cut `release/vX.Y.Z` from a fixed commit and reconcile any existing `main` history.
+2. Update versions and notes and review and consume pending Changesets on the release branch. The Changesets base is `develop`. Open a release PR to `main`, or a preparation PR to the release branch for the first release.
+3. Run Release, Build, Bundle and Gateway manually on the release branch. Check that all four runs succeeded at the same candidate SHA.
+4. Pin and verify the assets as described below. Complete physical acceptance and make the publication decision.
+5. For an existing `main`, merge the release PR with a merge commit preserving the candidate history and file tree. Merge `main` back into `develop` after publication.
 
-The expected release path is:
+### Pin the candidate
 
-1. Merge the intended feature and fix pull requests into `develop` and select the exact release commit.
-2. Create `release/vX.Y.Z` from that commit and reconcile the current `main` history on the release branch.
-3. Update package versions, review accumulated release notes and Changesets, and open a pull request from the release branch to `main`.
-4. Merge the release pull request after automated and hardware validation, then tag the resulting `main` commit.
-5. Merge `main` back into `develop` after publication.
+Independent builds of one SHA can produce different firmware. Update the [candidate record](../../.github/stable-candidate.json) in a PR to `develop`. This record identifies the inputs. Physical acceptance and publication approval are separate steps.
 
-Changesets are configured with `develop` as the release base branch. Version bumps and release notes are prepared on the release branch. Record the candidate commit and hardware results in the release pull request using the [physical-device release checklist](./release-device-test_ja.md). A stable `vX.Y.Z` tag validates the versions, rebuilds the firmware bundle, and publishes the GitHub Release assets. Automated release pull requests and firmware product-version embedding remain future work.
+- Set `tag` and the full `commit`. For Release's `stack-chan-release-vX.Y.Z` and Bundle's `web-dist`, record the run ID, artifact ID and GitHub digest of each outer archive.
+- Unpack the Release artifact and check the inner `stack-chan-firmware-vX.Y.Z.zip` against the supplied `.sha256`. Record the inner ZIP's SHA-256 in `zipSha256` and the three CoreS3 file hashes in `binaries`.
+- [Promote verified CoreS3 release](https://github.com/kumakumapon/stack-chan/actions/workflows/promote.yml) runs read-only verification on the PR and after merge. For a manual check, select `develop` and leave `publish` off.
+  It checks the source runs, versions, ZIP, binaries, flash paths and offsets. It places the three binaries from the inner ZIP into the Web artifact from the same SHA. Bundle's independently compiled firmware stays out of stable distribution.
+
+### Physical acceptance
+
+1. Unpack the verification run's `verified-cores3-*` artifact in an empty directory. In `release/`, run `sha256sum --check stack-chan-firmware-vX.Y.Z.zip.sha256` with the actual version. Compare the inner ZIP hash with the candidate record.
+2. In `web/`, run `python3 -m http.server --bind 127.0.0.1 8000` and flash from `http://localhost:8000/flash/`.
+3. Record the [device checklist](./release-device-test_ja.md) results, candidate SHA, original Release and verification run URLs and inner ZIP SHA-256 in the release or preparation PR. Expired source artifacts block promotion. Pin and test any replacement build on hardware again, even for the same commit.
+
+### Publish after acceptance
+
+After approval, run Promote manually from **`develop`**. Enable `publish` and supply the tested inner ZIP's 64-character SHA-256 in `accepted_zip_sha256`. The workflow repeats verification and checks the current candidate record, release branch and supplied digest. An existing `main` must contain the candidate in its history with identical file contents.
+
+Promote pushes the initial `main`, stable tag and `gh-pages` update in one transaction. It attaches the original ZIP and checksum to a draft GitHub Release, verifies both digests, publishes the draft and checks all three live Pages downloads. If a step fails after the push, inspect the refs, Release and Pages and retry with the same inputs. A conflicting tag or attachment stops publication. Existing assets are never overwritten.
 
 ### First stable release of this fork
 
-For the first stable release of this fork, cut `release/v2.0.0` from the selected
-`develop` SHA and review version metadata and all 47 pending Changesets in a PR
-to that branch. The CoreS3-only distribution and retired integrations require
-firmware and Web 2.0.0. The independent Gateway package advances to 0.2.0.
-Run Release, Build, Bundle and Gateway on the merged candidate SHA. Release
-produces a ZIP and SHA-256. Release and Bundle compile firmware independently, even for the same commit.
-For a localhost flash, unpack Bundle's `web-dist` for the candidate SHA into an
-empty directory. Verify the inner Release ZIP with its supplied SHA-256, then
-extract that ZIP into the site's `flash/` directory. It places the three tested
-binaries in `flash/tech.moddable.stackchan/m5stackchan_cores3/`. Serve the site
-root with `python3 -m http.server --bind 127.0.0.1 8000` and open `http://localhost:8000/flash/`.
-Record the [hardware acceptance](./release-device-test_ja.md) against that SHA
-and record the Release run and ZIP SHA-256 in the preparation PR. The tag and
-stable Pages workflows rebuild firmware. Verify that the accepted binaries will
-be distributed before publication. After acceptance and the decision to publish, create
-the initial `main` at the accepted SHA and tag that commit. Creating `main`
-can update stable Pages. Subsequent releases follow the normal branch model.
+[Preparation PR #105](https://github.com/kumakumapon/stack-chan/pull/105) produced `d8769e094083ee8eb9073adb8bb0c2ba3be2fa9d` on `release/v2.0.0`. It accounts for 47 Changesets with firmware and Web 2.0.0 and Gateway 0.2.0. The original [Release](https://github.com/kumakumapon/stack-chan/actions/runs/46669408822) and [Bundle](https://github.com/kumakumapon/stack-chan/actions/runs/46669424931) artifacts expire on March 1, 2027 UTC. If this candidate passes and publication is approved, both initial `main` and `v2.0.0` point to that exact SHA.
+
+**Avoid pushing the initial `main` or tag directly or running Bundle manually on that legacy `main`.** This frozen commit includes older workflows that rebuild and publish. Promote creates refs with the Actions `GITHUB_TOKEN` to prevent those workflows from running. Keep that token in place and use the release instructions on `develop`.
 
 ## GitHub Pages
 
@@ -67,7 +68,6 @@ GitHub Pages keeps stable and development artifacts in separate directories on t
 | `main` | `https://kumakumapon.github.io/stack-chan/web/` | Canonical user-facing site |
 | `develop` | `https://kumakumapon.github.io/stack-chan/develop/web/` | Preview of the next release |
 
-A push to `main` updates only the canonical site, and a push to `develop` updates only the development site.
-Each directory contains the Web application, firmware bundle, schema, and schematics built from its source branch.
-A `release/*` branch does not deploy directly to GitHub Pages and is checked through its per-pull-request Cloudflare preview.
-The preview uses the Web application, firmware bundle, and schematics generated from the pull-request candidate together with that candidate's schema; it does not reuse generated artifacts from the `gh-pages` baseline.
+Promote updates the canonical `web/` site. Bundle on `develop` updates only `develop/web/`.
+Each site includes the Web application, firmware, schema and schematics.
+Release branches never deploy directly. Cloudflare PR previews compile firmware separately. Use the verified site above for hardware acceptance.
