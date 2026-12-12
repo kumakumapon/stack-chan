@@ -47,7 +47,16 @@ Mend Appに全リポジトリを許可した場合も、forkの自動検出で�
 2. [Mendのリポジトリ別ジョブ](https://developer.mend.io/github/kumakumapon/stack-chan) で最新ジョブの日時・結果と、`develop` の設定を読めたかを確認する。
 3. [Dependency Dashboard](https://github.com/kumakumapon/stack-chan/issues?q=is%3Aissue+%22Dependency+Dashboard%22+in%3Atitle) と [RenovateのPR履歴](https://github.com/kumakumapon/stack-chan/pulls?q=is%3Apr+author%3Aapp%2Frenovate) を照合する。
 
-2026-12-01の確認時点で、公開Dashboard・更新PRはともに0件だった。管理者のApp選択範囲とMendの直近ジョブは未確認。
+2026-12-12時点で公開Dashboard・更新PRは各0件。GitHub連携から見えるインストール一覧は
+接続中のAppに限定され、Mendのジョブ履歴にはログインが必要だった。管理者は上記の1、2で確認する。
+
+### 定期監査
+
+[Dependency audit](https://github.com/kumakumapon/stack-chan/actions/workflows/dependency-audit.yml) は
+毎週月曜07:17 JSTに `develop` の3つのlockfileを読み、監査結果をジョブのSummaryに出す。
+手動実行にも対応する。High / Criticalまたは監査の取得失敗でジョブを失敗にする。
+各領域の詳細はログ、TypeDoc最新版の要求範囲とRenovateの公開履歴件数はSummaryで確認する。
+Dashboard・PRはクローズ済みも数える。Appの対象と最終実行日時はMendで照合する。
 
 ### Firmware 開発依存の監査
 
@@ -55,10 +64,13 @@ Mend Appに全リポジトリを許可した場合も、forkの自動検出で�
 Node 22対応の7.2.0へ更新し、`google-gax` 6系から旧 `rimraf` / `glob` への依存を解消した。
 ローカルgRPCで生成スクリプトと同じ日本語の `synthesizeSpeech` 要求と `audioContent` の受信を確認した。
 
-更新後の `npm audit` はFirmwareでModerate 3件、Web・Gatewayで0件。High・Criticalは全領域で0件。
-残る3件は1件の [minimatch advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249) が
-`minimatch`、`typedoc`、`typedoc-plugin-markdown` に伝播したもの。
-TypeDoc 0.28.20の依存範囲は `^10.2.5`、修正版は11.0.1以降である。
+2026-12-12にWebのjsdom経由とGatewayの直接依存の `ws` を8.23.2へ更新した。
+両領域で検出されたHighを解消し、更新後は両方とも0件。[wsの勧告](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)
+
+同日のFirmwareはHigh・Critical 0件、Moderate 3件。
+`minimatch` の2件の勧告が `typedoc` と `typedoc-plugin-markdown` にも伝播している。
+TypeDoc 0.28.20の要求範囲は `^10.2.5`。両方に対応した版は11.0.8以降である。
+[globpartsの勧告](https://github.com/advisories/GHSA-g3hv-75wg-m249) ・ [escapeの勧告](https://github.com/advisories/GHSA-c859-jr93-m5j4)
 TypeDocが修正版を許容した時点で更新し、`firmware` で `npm ls minimatch` と
 `npm run generate-apidoc` を確認する。CIの監査基準は `--audit-level=high`。
 
