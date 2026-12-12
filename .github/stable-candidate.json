@@ -1,0 +1,20 @@
+{
+  "tag": "v2.0.0",
+  "commit": "d8769e094083ee8eb9073adb8bb0c2ba3be2fa9d",
+  "release": {
+    "run": 46669408822,
+    "artifact": 15499478222,
+    "digest": "sha256:33465ac3cec4ee4f0032c94a01e64f563a85cee4ca9e7f40bb097e83f1c36e40"
+  },
+  "web": {
+    "run": 46669424931,
+    "artifact": 15499098679,
+    "digest": "sha256:d980912e2769d3ae2ddf1e818235e1a6a01252a1fdf04c3d24022a72912143bd"
+  },
+  "zipSha256": "1fa1f4778bbbf1c65565014bbd58f5a2b62eb863c252f99e694220b4bf73da51",
+  "binaries": {
+    "bootloader.bin": "c4a91d73a329fa1403af81a386d0fa84be8ad0f8d456ab89390636e1edcfa0e3",
+    "partition-table.bin": "5150c0619b8d0467983ab64faa89fdb5109efe51ef6442687bc7b9cb40e7fddd",
+    "xs_esp32.bin": "e52b08b07578426805d0d705c711d82ed1c10f6fe6cfda9a201bf99a2922aa35"
+  }
+}

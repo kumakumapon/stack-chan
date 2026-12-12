@@ -190,11 +190,11 @@ jobs:
     needs: build
     if: >-
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+      github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     env:
-      PAGES_CHANNEL: ${{ github.ref == 'refs/heads/main' && 'release' || 'develop' }}
-      PAGES_DIRECTORY: ${{ github.ref == 'refs/heads/main' && 'web' || 'develop/web' }}
+      PAGES_CHANNEL: develop
+      PAGES_DIRECTORY: develop/web
     concurrency:
       group: gh-pages-deploy
       cancel-in-progress: false

@@ -1,0 +1,126 @@
+name: Promote verified CoreS3 release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish tag, GitHub Release and stable Pages after hardware acceptance"
+        type: boolean
+        default: false
+      accepted_zip_sha256:
+        description: "For publication, enter the SHA-256 of the tested firmware ZIP"
+        type: string
+        required: false
+  pull_request:
+    branches: [develop]
+    paths: &promotion_paths
+      - .github/stable-candidate.json
+      - .github/scripts/stable_release.py
+      - .github/scripts/test_stable_release.py
+      - .github/scripts/publish-stable.sh
+      - .github/scripts/update-pages-bundle.mjs
+      - .github/scripts/validate-pages-preview.mjs
+      - .github/workflows/promote.yml
+  push:
+    branches: [develop]
+    paths: *promotion_paths
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      artifact: ${{ steps.prepared.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Test release verification
+        run: |
+          python3 -m unittest discover -s .github/scripts -p test_stable_release.py
+          bash -n .github/scripts/publish-stable.sh
+      - name: Select the pinned source
+        id: source
+        run: |
+          commit=$(jq -er '.commit | select(test("^[0-9a-f]{40}$"))' .github/stable-candidate.json)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.source.outputs.commit }}
+          path: candidate
+          persist-credentials: false
+      - name: Build schematics from the candidate
+        uses: INTI-CMNB/KiBot@dcb43933d3b38d849361cf0fb04b49e6bc7bf953 # v2_k7
+        with:
+          config: candidate/schematics/m5-pantilt/m5-pantilt.kibot.yaml
+          schema: candidate/schematics/m5-pantilt/m5-pantilt.kicad_sch
+          board: candidate/schematics/m5-pantilt/m5-pantilt.kicad_pcb
+          dir: pages-schematics
+      - name: Check source runs and prepare the original ZIP and stable site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/stable_release.py prepare
+          node .github/scripts/validate-pages-preview.mjs prepared/web
+          sha256sum prepared/release/*.zip >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: prepared
+        with:
+          name: verified-cores3-${{ github.run_attempt }}
+          path: prepared/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish &&
+      github.ref == 'refs/heads/develop' && github.event.repository.default_branch == 'develop'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+      pages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact }}
+          merge-multiple: true
+          path: prepared
+      - name: Publish the accepted firmware and web installer
+        env:
+          ACCEPTED_ZIP_SHA256: ${{ inputs.accepted_zip_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-stable.sh
+      - name: Verify all three live Pages downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          site=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+          root="${site%/}/web/flash/tech.moddable.stackchan/m5stackchan_cores3"
+          for attempt in {1..20}; do
+            matched=0
+            for file in pages/web/flash/tech.moddable.stackchan/m5stackchan_cores3/*.bin; do
+              if curl -fsS --max-time 20 "$root/$(basename "$file")?run=$GITHUB_RUN_ID-$attempt" | cmp - "$file"; then
+                matched=$((matched + 1))
+              fi
+            done
+            if [[ $matched == 3 ]]; then exit 0; fi
+            sleep 12
+          done
+          echo "::error::Pages has not served the verified binaries. Check the gh-pages deployment."
+          exit 1
