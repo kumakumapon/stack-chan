@@ -51,6 +51,7 @@ const validateManifest = (value: unknown): FirmwareManifest => {
     if (
       typeof build?.chipFamily !== 'string' ||
       !Array.isArray(build.parts) ||
+      build.parts.length === 0 ||
       build.parts.some((part) => typeof part?.path !== 'string' || !Number.isSafeInteger(part.offset))
     ) {
       throw new AppError('manifest-invalid', 'manifestの書き込み対象が不正です')
@@ -73,7 +74,11 @@ const loadPart = async (part: ManifestPart, manifestUrl: string) => {
   if (!response.ok) {
     throw new AppError('firmware-fetch', `${part.path}を取得できませんでした (HTTP ${response.status})`)
   }
-  return { address: part.offset, bytes: new Uint8Array(await response.arrayBuffer()) }
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (bytes.byteLength === 0) {
+    throw new AppError('firmware-fetch', `${part.path} が空です。書き込みを中止しました。`)
+  }
+  return { address: part.offset, bytes }
 }
 
 export async function installFirmware(
@@ -132,7 +137,7 @@ export async function installFirmware(
     await adapter.write(files, (fileIndex, written, fileTotal) => {
       const base = completedBefore[fileIndex] ?? 0
       const boundedWritten = Math.min(written, fileTotal)
-      onProgress(totalBytes > 0 ? Math.min(1, (base + boundedWritten) / totalBytes) : 0)
+      onProgress(Math.min(1, (base + boundedWritten) / totalBytes))
     })
     onProgress(1)
     onLog('書き込みが終了しました。デバイスを再起動します')
