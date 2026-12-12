@@ -1,0 +1,55 @@
+name: Dependency audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 22 * * 0' # Monday 07:17 JST, after the normal Renovate window
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/workflows/dependency-audit.yml
+      - renovate.json
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Audit all three lockfiles
+        run: |
+          failed=0
+          for area in firmware web gateway; do
+            echo "## $area" >> "$GITHUB_STEP_SUMMARY"
+            (cd "$area" && npm audit --package-lock-only --audit-level=high --json) > "$RUNNER_TEMP/$area.json" || failed=1
+            jq -er '.metadata.vulnerabilities | select(.) | "Critical \(.critical), high \(.high), moderate \(.moderate), low \(.low)"' \
+              "$RUNNER_TEMP/$area.json" >> "$GITHUB_STEP_SUMMARY" || failed=1
+            jq -r '.vulnerabilities[]? | [.name, .severity, .range] | @tsv' "$RUNNER_TEMP/$area.json"
+          done
+          exit "$failed"
+      - name: Check upstream TypeDoc and public Renovate activity
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo '## TypeDoc and Renovate'
+            echo 'Installed TypeDoc toolchain'
+            node -p 'JSON.stringify(require("./firmware/tools/typedoc/package.json").devDependencies)'
+            echo 'Latest TypeDoc and its minimatch requirement'
+            npm view typedoc@latest version dependencies.minimatch --json
+            echo 'Dependency Dashboards including closed issues'
+            gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:issue in:title \"Dependency Dashboard\"" --jq .total_count
+            echo 'Renovate pull requests including closed PRs'
+            gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:pr author:app/renovate" --jq .total_count
+          } >> "$GITHUB_STEP_SUMMARY"
