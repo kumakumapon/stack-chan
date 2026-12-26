@@ -89,7 +89,6 @@ export function installSignal(
   const select = (_target: StackchanContext, value?: string) => {
     cancel()
     robot.ui.closeDrawer()
-    robot.ui.showFace()
     prepare()
     if (!available(false)) return
     if (value === 'check') return notice('touch.' + (memory.favorite ?? 'none'))

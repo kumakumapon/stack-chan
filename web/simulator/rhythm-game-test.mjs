@@ -102,6 +102,8 @@ try {
       await page.clock.runFor(3200)
       await reply()
       const nod = page.getByText('再生中: リアクション=yes パフォーマンス=なし', { exact: true })
+      // The simulator polls autonomous reaction status every 500 ms.
+      for (let i = 0; i < 6 && !(await nod.count()); i++) await page.clock.runFor(100)
       assert.equal(await nod.count(), 1, (await page.getByRole('log').innerText()).slice(-1800))
       await capture('signal')
       await page.clock.runFor(3000)

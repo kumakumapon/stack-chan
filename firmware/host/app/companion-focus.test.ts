@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { writeAliasPackage } from '../modules/testing/node-alias-package.js'
+import { writeAliasPackage, writeAliasPackageSubpath } from '../modules/testing/node-alias-package.js'
 import { isCompanionIdleSuppressed, suppressCompanionIdle } from './companion-idle.js'
 
 const appRoot = dirname(fileURLToPath(import.meta.url))
@@ -11,6 +11,15 @@ const compiledHost = resolve(appRoot, '..')
 writeAliasPackage(hostRoot, 'reaction-types', resolve(compiledHost, 'modules/reaction/reaction-types.js'))
 writeAliasPackage(hostRoot, 'companion-idle', resolve(appRoot, 'companion-idle.js'))
 writeAliasPackage(hostRoot, 'companion-interaction', resolve(appRoot, 'companion-interaction.js'))
+writeAliasPackage(hostRoot, 'companion-memory', resolve(appRoot, 'companion-memory.js'))
+writeAliasPackage(hostRoot, 'companion-signal', resolve(hostRoot, 'app/companion-signal.ts'))
+writeAliasPackage(hostRoot, 'memory-game', resolve(appRoot, 'memory-game.js'))
+writeAliasPackage(hostRoot, 'rhythm-game', resolve(appRoot, 'rhythm-game.js'))
+writeAliasPackage(hostRoot, 'monotonic-clock', resolve(hostRoot, 'app/monotonic-clock.ts'))
+writeAliasPackage(hostRoot, 'preference', resolve(compiledHost, 'modules/testing/fakes/preference.js'), {
+  hasDefaultExport: true,
+})
+writeAliasPackageSubpath(hostRoot, 'effects', 'speech-balloon', resolve(hostRoot, 'modules/testing/fakes/balloon.ts'))
 writeAliasPackage(hostRoot, 'time', resolve(compiledHost, 'modules/testing/fakes/time.js'), { hasDefaultExport: true })
 writeAliasPackage(hostRoot, 'companion-battery', resolve(appRoot, 'companion-battery.js'))
 writeAliasPackage(hostRoot, 'localization', resolve(compiledHost, 'modules/testing/fakes/localization.js'))
@@ -498,6 +507,7 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
     onCompanionTap?: () => void
     onCompanionPetting?: () => boolean
     onCompanionMotion?: () => boolean
+    onCompanionSignal?: () => boolean
   }
   const played: string[] = []
   let active: string | null = null
@@ -505,8 +515,15 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
   let touch: ((event: { gesture: string; tap?: object; ticks: number }) => void) | undefined
   let removed = false
   const remote = { state: 'standby', activationState: 'inactive', subscribe: () => () => undefined }
+  const effects = new Set<unknown>()
+  let select: ((target: unknown, value: string) => void) | undefined
   const robot = {
-    ui: { application: { behavior: controller } },
+    ui: {
+      application: { behavior: controller },
+      closeDrawer: () => undefined,
+      addEffect: (effect: unknown) => effects.add(effect),
+      removeEffect: (effect: unknown) => effects.delete(effect),
+    },
     conversation: { remoteSession: remote },
     audio: { isActive: false },
     performance: { status: () => ({ active: null }) },
@@ -533,7 +550,11 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
         }
       },
     },
-    drawer: { addDrawerButton: () => undefined },
+    drawer: {
+      addDrawerButton(button: { key: string; callback: typeof select }) {
+        if (button.key === 'companion-signal') select = button.callback
+      },
+    },
     lifecycle: {
       onClose: (handler: () => void) => {
         close = handler
@@ -582,7 +603,27 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
     assert.deepEqual(played, ['head-hello'], 'busy inputs are dropped')
     tap()
     assert.deepEqual(played, ['head-hello', 'nose-boop'])
+    select?.(robot, '3')
+    assert.equal(controller.onCompanionSignal?.(), true)
+    assert.equal(controller.onCompanionMotion?.(), false)
+    assert.equal(controller.onCompanionPetting?.(), false)
+    assert.equal(effects.size, 1)
+    tap()
+    assert.deepEqual(played, ['head-hello', 'nose-boop'], 'teaching must not queue an ordinary tap')
+    remote.activationState = 'active'
+    advance(100)
+    assert.equal(controller.onCompanionSignal?.(), false)
+    assert.equal(effects.size, 0)
+    remote.activationState = 'inactive'
+    controller.companionIdle = false
+    select?.(robot, '3')
+    assert.equal(effects.size, 0, 'a signal must not take over a Mini App')
+    controller.companionIdle = true
+    select?.(robot, '4')
+    assert.equal(effects.size, 1)
     close?.()
+    assert.equal(effects.size, 0)
+    assert.equal(controller.onCompanionSignal, undefined)
     assert.equal(active, null)
     assert.equal(removed, true)
     assert.equal(controller.onCompanionTap, undefined)

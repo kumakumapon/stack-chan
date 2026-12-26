@@ -80,6 +80,11 @@ test('enrollment measures three to five taps, filters bounce and expires abandon
     }
     assert.deepEqual(input.pattern, Array(beats - 1).fill(500))
   }
+  const browser = new SignalRecorder(3, 0)
+  browser.tap(250.2)
+  browser.tap(850.6)
+  assert.equal(browser.tap(1750.4), 'done')
+  assert.deepEqual(browser.pattern, [600, 900])
   const partial = new SignalRecorder(3, 0)
   assert(partial.expired(13000))
   partial.tap(500)

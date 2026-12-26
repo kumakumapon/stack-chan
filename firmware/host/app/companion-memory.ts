@@ -66,7 +66,7 @@ export class TouchMemory {
     if (this.#history.length > 16) this.#history.shift()
     if (this.favorite !== previous) this.#repeats = 0
     else if (previous === kind) this.#repeats++
-    if (++this.#dirty >= 3) this.flush()
+    if (++this.#dirty % 3 === 0) this.flush()
   }
 
   reset(): boolean {
@@ -122,7 +122,8 @@ export class SignalRecorder {
   tap(at: number): 'waiting' | 'invalid' | 'done' {
     if (!Number.isFinite(at) || at < this.#start || this.expired(at)) return 'invalid'
     if (this.#last !== undefined) {
-      const gap = at - this.#last
+      // Browser monotonic clocks report fractional milliseconds.
+      const gap = Math.round(at - this.#last)
       if (gap < 120) return 'waiting'
       if (!validGap(gap)) return 'invalid'
       this.pattern.push(gap)
