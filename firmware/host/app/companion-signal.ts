@@ -1,17 +1,20 @@
-import type { StackchanContext, UIEffect } from 'capabilities'
+import type { StackchanAppBehavior } from 'app-behavior'
 import { SignalRecorder, type TouchMemory } from 'companion-memory'
 import { SpeechBalloon } from 'effects/speech-balloon'
 import { localize } from 'localization'
 import { createMemoryGameScheduler } from 'memory-game'
 import { monotonicNow } from 'monotonic-clock'
+import type { Content as UIEffect } from 'piu/MC'
 import { RHYTHM_TAP_MAX_DURATION, RhythmGame } from 'rhythm-game'
 import Timer from 'timer'
+
+type StackchanContext = Parameters<NonNullable<StackchanAppBehavior['onContextCreated']>>[0]
 
 /** An exchange owns only its temporary effect, timer and short tones. */
 export function installSignal(
   robot: StackchanContext,
   memory: TouchMemory,
-  available: (ownTone: boolean) => boolean,
+  available: (ownTone: boolean, ownNod?: boolean) => boolean,
   quiet: () => boolean,
   prepare: () => void,
 ) {
@@ -20,6 +23,7 @@ export function installSignal(
   let balloon: UIEffect | undefined
   let watch: ReturnType<typeof Timer.set> | undefined
   let tone: { cancel(): void } | undefined
+  let nod: { cancel(): boolean } | undefined
   let nextInvite = monotonicNow() + 900000
   const active = () => !!(recorder || game)
   const ready = () => available(!!tone) && !quiet()
@@ -27,6 +31,8 @@ export function installSignal(
     recorder = undefined
     game?.close()
     game = undefined
+    nod?.cancel()
+    nod = undefined
     if (watch) Timer.clear(watch)
     watch = undefined
     if (balloon) robot.ui.removeEffect(balloon)
@@ -44,7 +50,10 @@ export function installSignal(
   const notice = (key: string) => {
     cancel()
     show(localize(key))
-    watch = Timer.set(cancel, 2500)
+    const until = monotonicNow() + 2500
+    watch = Timer.repeat(() => {
+      if (monotonicNow() >= until || !available(false, !!nod)) cancel()
+    }, 100)
   }
   const progress = (key: string, count: number, beats: number) => show(localize(key) + ' ' + count + '/' + beats)
   const startWatch = () => {
@@ -67,6 +76,9 @@ export function installSignal(
         const sound = robot.audio.toneOwned?.(880, 90)
         if (!sound) return undefined
         tone = sound
+        void sound.done.then(() => {
+          if (tone === sound) tone = undefined
+        })
         return () => {
           tone = undefined
           sound.cancel()
@@ -78,7 +90,8 @@ export function installSignal(
       else if (phase === 'input') progress('signal.reply', matched, beats)
       else if (phase === 'complete') {
         notice('signal.match')
-        robot.reaction.play('yes', { intensity: 0.3 })
+        const result = robot.reaction.playOwned?.('yes', { intensity: 0.3 })
+        if (result?.ok) nod = result
       } else if (phase === 'lost') {
         if (reason === 'timeout') cancel()
         else notice('rhythm.phase.lost')

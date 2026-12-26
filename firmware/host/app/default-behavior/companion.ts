@@ -75,7 +75,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   const signal = installSignal(
     robot,
     memory,
-    (ownTone) => isFree(false, ownTone) && canInteract() && !interaction?.reserved && !noticeBalloon,
+    (ownTone, ownNod) => isFree(ownNod, ownTone) && canInteract() && !interaction?.reserved && !noticeBalloon,
     () => timeContext()?.quiet === true,
     () => {
       interaction?.cancel()

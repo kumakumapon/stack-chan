@@ -570,7 +570,7 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
   const tap = () => {
     touch?.({ gesture: 'press', ticks: ++now })
     advance(100)
-    touch?.({ gesture: 'release', tap: {}, ticks: ++now })
+    touch?.({ gesture: 'release', tap: { durationMs: 100, maxMovement: 0 }, ticks: ++now })
     advance(400)
   }
   try {
@@ -619,6 +619,24 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
     select?.(robot, '3')
     assert.equal(effects.size, 0, 'a signal must not take over a Mini App')
     controller.companionIdle = true
+    select?.(robot, '3')
+    tap()
+    tap()
+    tap()
+    // Finish the demonstration, including the gap before the reply window.
+    advance(200)
+    advance(502)
+    advance(502)
+    advance(800)
+    tap()
+    tap()
+    tap()
+    assert.equal(active, 'yes')
+    remote.activationState = 'active'
+    advance(100)
+    assert.equal(active, null, 'conversation interrupts the nod')
+    assert.equal(effects.size, 0)
+    remote.activationState = 'inactive'
     select?.(robot, '4')
     assert.equal(effects.size, 1)
     close?.()

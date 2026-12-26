@@ -16,32 +16,6 @@ permissions:
   pull-requests: read
 
 jobs:
-  web-lock-check:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 22
-      - name: Resolve the smallest compatible security updates without running dependency scripts
-        working-directory: web
-        run: |
-          cp package-lock.json "$RUNNER_TEMP/before.json"
-          npm install --ignore-scripts --package-lock-only --no-audit --save-dev --save-exact 'vite@~8.2.5' || npm install --ignore-scripts --package-lock-only --no-audit --save-dev --save-exact vite@8.4.6
-          npm update parse5 --package-lock-only --ignore-scripts --no-audit
-          node - <<'NODE'
-          const before = require(process.env.RUNNER_TEMP + '/before.json').packages
-          const after = require('./package-lock.json').packages
-          for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-            if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) console.log('LOCK-ENTRY ' + JSON.stringify([key, after[key]]))
-          }
-          NODE
-          npm audit --package-lock-only --audit-level=high
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
