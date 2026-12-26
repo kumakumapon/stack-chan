@@ -5,7 +5,16 @@
     "../../../../modules/testing/manifest.json"
   ],
   "resources": {
-    "*": ["../../../strings/*"]
+    "*": ["../../../strings/*"],
+    "*-mask": [
+      {
+        "source": "../../../../modules/ui/assets/fonts/k8x12",
+        "size": 12,
+        "characterFiles": "../../../../modules/ui/assets/fonts/k8x12-chars.txt",
+        "localization": true,
+        "monochrome": true
+      }
+    ]
   },
   "modules": {
     "performance-types": "../../../../modules/performance/performance-types",
