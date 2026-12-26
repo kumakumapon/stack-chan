@@ -28,6 +28,6 @@
     "main": "./face-init.test"
   },
   "creation": {
-    "stack": 512
+    "stack": 768
   }
 }
