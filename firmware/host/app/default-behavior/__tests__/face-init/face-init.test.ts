@@ -6,10 +6,10 @@ import { assert, equal } from 'testing/assert'
 
 trace('=== default-mod face init test ===\n')
 
-// The manifest uses the WASM firmware's 512-slot stack budget. The simulator's
-// default 384 slots are too small for the full menu and face initialization.
+// Exercise full menu and face initialization with the same stack budget as CoreS3 and WASM.
 
 type RegisteredButton = {
+  group?: string
   key?: string
   label?: string
   kind?: string
@@ -205,6 +205,15 @@ handsButton?.callback?.(robot, 'moonwalk')
 equal(selectedHandAnimations.length, selectionCountBeforeInvalidAnimation, 'unknown hand animations should be ignored')
 equal(drawerStates.length, 0, 'hand choices should not masquerade as binary toggles')
 
+const signalButton = buttons.find((button) => button.key === 'companion-signal')
+const favoriteButton = buttons.find((button) => button.key === 'companion-touch')
+equal(signalButton?.group, '遊ぶ', 'the shared signal belongs in Play')
+equal(favoriteButton?.group, '遊ぶ', 'the favorite is managed from Play')
+const beforeSignal = effects.length
+signalButton?.callback?.(robot, '3')
+equal(effects.length, beforeSignal + 1, 'teaching a signal should prompt for head taps')
+favoriteButton?.callback?.(robot, 'check')
+equal(effects.length, beforeSignal + 2, 'the favorite can be inspected without tapping')
 const reactionButton = buttons.find((button) => button.key === 'companion-reaction')
 equal(reactionButton?.options?.length, REACTION_NAMES.length, 'all reactions should be selectable')
 for (const name of REACTION_NAMES) {

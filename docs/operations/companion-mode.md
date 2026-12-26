@@ -1,8 +1,18 @@
 # Companion Mode
 
-The standard M5StackChan CoreS3 build and WASM simulator share Companion behavior. Boot shows the face and requests a greeting after 800 ms. The greeting is skipped while another activity owns the robot. Quiet idle reactions run every 30–90 seconds, avoid repeating the previous reaction, and yield to conversations, MODs, mini apps, audio, and active reactions/performances. Head touch remains dedicated to petting; a face tap interrupts a speaking/recognizing Gateway response, otherwise starts/stops a configured conversation or triggers a standalone greeting/cheer.
+The standard M5StackChan CoreS3 build and WASM simulator share Companion behavior. Boot shows the face and requests a greeting after 800 ms. The greeting is skipped while another activity owns the robot. Quiet idle reactions run every 30–90 seconds, avoid repeating the previous reaction, and yield to conversations, MODs, mini apps, audio, and active reactions/performances. Head touches support petting and personal rhythms; a face tap interrupts a speaking/recognizing Gateway response, otherwise starts/stops a configured conversation or triggers a standalone greeting/cheer.
 
 The drawer groups conversation controls, play (greeting, song, dance, cheer, rock-paper-scissors), settings, and diagnostics. Existing camera, servo, LED, tone, and recording diagnostics remain available.
+
+## Favorite touch and our signal
+
+In **遊ぶ → なで方の好み** choose **好みを見る** to see the favorite or **好みをリセット** to start learning again. The five gestures are a tap, multiple taps, a hold, a one-way stroke and a back-and-forth rub. Only accepted head gestures count, at most once per kind in 10 seconds. A unique leader with at least three of the last 16 samples becomes the favorite. The next qualifying repeat and then every third repeat gets a special response (love, or a wink during the existing rub motion). Other gestures still work normally. Saving happens in batches of three and at shutdown. A sudden power loss can discard up to two pending samples.
+
+In **遊ぶ → ふたりの合図** choose **3拍を教える**, **4拍を教える** or **5拍を教える** and tap the head that many times. Use short taps spaced 250–1600 ms apart. Wait for the replay and **きみの番だよ**, then repeat the rhythm for a nod. **合図で遊ぶ** replays it. Teaching a complete new rhythm replaces the previous one. **合図を消す** forgets only the signal. Registration and replies do not teach the favorite or grant Virtual Pet or rhythm game rewards.
+
+With idle reactions enabled, the robot can occasionally initiate a saved signal (20% per eligible idle opportunity, at least 15 minutes after boot or the last exchange). The invitation ends quietly if no one responds within 12 seconds. A conversation, MOD, Mini App, focus session, low battery indication or quiet hours takes priority. Outside registration and reply windows, ordinary taps never trigger a signal. The device stores only the recent gesture names and relative intervals in `sc_touch/state` locally. The WASM simulator uses browser local storage.
+
+For CoreS3 acceptance, verify each gesture, replay with and without audible cues, interrupt with conversation and a Mini App, power-cycle after a complete batch, and verify the two reset actions independently.
 
 ## Setup
 

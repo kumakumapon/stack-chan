@@ -5,10 +5,12 @@ import type {
   ReactionOptions,
   ReactionStatus,
 } from '../modules/reaction/reaction-types.js'
+import type { TouchKind, TouchMemory } from './companion-memory.js'
 
 type Pending = 'hold' | 'taps' | 'stroke' | 'watch'
 type Variant = 'tap' | 'double' | 'hold'
 type InteractionDependencies = {
+  memory?: TouchMemory
   now(): number
   available(): boolean
   intensity(): number
@@ -92,13 +94,17 @@ export class CompanionInteraction {
       this.#stroke = { direction: event.gesture, at: now }
       this.#schedule('stroke', 1600, () => {
         this.#stroke = undefined
-        this.#play(event.gesture === 'forwardSwipe' ? 'look-touch-right' : 'look-touch-left')
+        this.#play(event.gesture === 'forwardSwipe' ? 'look-touch-right' : 'look-touch-left', 'stroke')
       })
     }
   }
 
   faceTap(): boolean {
-    return this.#alternate('tap', ['head-hello', 'nose-boop'])
+    return this.#alternate('tap', ['head-hello', 'nose-boop'], true)
+  }
+
+  get reserved(): boolean {
+    return this.#deps.now() < this.#blockedUntil
   }
 
   /** Reserve face/head ownership for the existing petting or IMU response. */
@@ -131,23 +137,26 @@ export class CompanionInteraction {
     return !this.#closed && this.#deps.available()
   }
 
-  #alternate(key: Variant, names: readonly ReactionName[]): boolean {
+  #alternate(key: Variant, names: readonly ReactionName[], face = false): boolean {
     const index = this.#variants[key]
-    if (!this.#play(names[index % names.length])) return false
+    if (!this.#play(names[index % names.length], face ? undefined : key)) return false
     this.#variants[key]++
     return true
   }
 
-  #play(name: ReactionName): boolean {
+  #play(name: ReactionName, kind?: TouchKind): boolean {
     const now = this.#deps.now()
     if (!this.#available() || now < this.#blockedUntil || now < this.#nextAction) return false
     if (this.#deps.reaction.status().active && !this.#owner?.cancel()) return false
     this.#owner = undefined
-    const result = this.#deps.reaction.playOwned?.(name, { intensity: this.#deps.intensity() })
+    const memory = this.#deps.memory
+    const response = kind && memory?.special(kind, now) ? 'love' : name
+    const result = this.#deps.reaction.playOwned?.(response, { intensity: this.#deps.intensity() })
     if (!result?.ok) return false
+    if (kind) memory?.record(kind, now)
     this.#owner = result
     this.#nextAction = now + 900
-    this.#deps.trace(`[interaction] ${name}\n`)
+    this.#deps.trace(`[interaction] ${response}\n`)
     this.#watch()
     return true
   }

@@ -22,6 +22,8 @@ export type RhythmGameSnapshot = Readonly<{
   reason: 'early' | 'late' | 'timeout' | null
 }>
 export type RhythmGameOptions = {
+  /** A personal signal is a single exchange and never awards game points. */
+  pattern?: readonly number[]
   now(): number
   schedule(callback: () => void, delayMs: number): () => void
   /** Starts a short cue, returning an owner-scoped cancel handle; undefined means busy/unavailable. */
@@ -105,9 +107,9 @@ export class RhythmGame {
     this.#cancelTimer = undefined
     this.#flash()
     if (this.#matched === this.#pattern.length + 1) {
-      this.#phase = this.#round === RHYTHM_GAME_ROUNDS ? 'complete' : 'won'
+      this.#phase = this.#options.pattern || this.#round === RHYTHM_GAME_ROUNDS ? 'complete' : 'won'
       this.#publish()
-      if (this.#phase === 'complete') this.#options.onResult?.(RHYTHM_GAME_ROUNDS)
+      if (this.#phase === 'complete' && !this.#options.pattern) this.#options.onResult?.(RHYTHM_GAME_ROUNDS)
       return
     }
     const expected = this.#pattern[this.#matched - 1]
@@ -135,7 +137,7 @@ export class RhythmGame {
   }
 
   get #pattern(): readonly number[] {
-    return PATTERNS[this.#round - 1]
+    return this.#options.pattern ?? PATTERNS[this.#round - 1]
   }
 
   #demonstrate(): void {

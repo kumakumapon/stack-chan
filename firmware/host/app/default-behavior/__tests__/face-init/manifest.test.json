@@ -5,7 +5,16 @@
     "../../../../modules/testing/manifest.json"
   ],
   "resources": {
-    "*": ["../../../strings/*"]
+    "*": ["../../../strings/*"],
+    "*-mask": [
+      {
+        "source": "../../../../modules/ui/assets/fonts/k8x12",
+        "size": 12,
+        "characterFiles": "../../../../modules/ui/assets/fonts/k8x12-chars.txt",
+        "localization": true,
+        "monochrome": true
+      }
+    ]
   },
   "modules": {
     "performance-types": "../../../../modules/performance/performance-types",
@@ -16,12 +25,18 @@
     "companion-battery": "../../../companion-battery",
     "companion-idle": "../../../companion-idle",
     "companion-interaction": "../../../companion-interaction",
+    "companion-memory": "../../../companion-memory",
+    "companion-signal": "../../../companion-signal",
+    "monotonic-clock": "../../../monotonic-clock",
+    "memory-game": "../../../memory-game",
+    "preference": "../../../../modules/testing/fakes/preference",
+    "rhythm-game": "../../../rhythm-game",
     "companion-time": "../../../companion-time",
     "modules": "$(MODULES)/base/modules/modules",
     "imu": "./imu-stub",
     "main": "./face-init.test"
   },
   "creation": {
-    "stack": 512
+    "stack": 768
   }
 }
