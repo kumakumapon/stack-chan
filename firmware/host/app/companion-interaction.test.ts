@@ -3,8 +3,9 @@ import test from 'node:test'
 import type { TouchPanelInputEvent } from '../modules/input/input-event.js'
 import type { ReactionName } from '../modules/reaction/reaction-types.js'
 import { CompanionInteraction } from './companion-interaction.js'
+import { TouchMemory } from './companion-memory.js'
 
-function harness() {
+function harness(memory?: TouchMemory) {
   let now = 0
   let available = true
   let intensity = 0.25
@@ -14,6 +15,7 @@ function harness() {
   const played: { name: ReactionName; intensity: number | undefined }[] = []
   const timers = new Set<{ at: number; callback(): void }>()
   const interaction = new CompanionInteraction({
+    memory,
     now: () => now,
     available: () => available,
     intensity: () => intensity,
@@ -278,4 +280,28 @@ test('duplicate/stale sensor events cannot farm taps or trigger actions after sh
   h.advance(5000)
   assert.deepEqual(h.names(), ['head-hello'])
   assert.equal(h.timers.size, 0)
+})
+
+test('only accepted head gestures teach a favorite and the special response leaves ordinary variants intact', () => {
+  const memory = new TouchMemory({ get: () => null, set: () => {} })
+  const h = harness(memory)
+  for (let i = 0; i < 3; i++) {
+    h.interaction.faceTap()
+    h.finish()
+    h.advance(11000)
+    h.userReaction('yes')
+    h.tap()
+    h.finish()
+    h.advance(11000)
+  }
+  assert.equal(memory.favorite, undefined)
+  for (let i = 0; i < 5; i++) {
+    h.tap()
+    h.advance(500)
+    h.finish()
+    h.advance(11000)
+  }
+  assert.equal(memory.favorite, 'tap')
+  assert.equal(h.names().at(-2), 'love')
+  assert.notEqual(h.names().at(-1), 'love')
 })

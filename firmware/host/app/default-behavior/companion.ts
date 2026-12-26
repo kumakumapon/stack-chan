@@ -2,6 +2,8 @@ import type { StackchanAppBehavior } from 'app-behavior'
 import { createCompanionBattery } from 'companion-battery'
 import { isCompanionIdleSuppressed } from 'companion-idle'
 import { CompanionInteraction } from 'companion-interaction'
+import { TouchMemory } from 'companion-memory'
+import { installSignal } from 'companion-signal'
 import {
   DEFAULT_QUIET_END_MINUTE,
   DEFAULT_QUIET_START_MINUTE,
@@ -12,9 +14,10 @@ import {
 } from 'companion-time'
 import { localize } from 'localization'
 import Modules from 'modules'
+import { monotonicNow } from 'monotonic-clock'
 import type { PerformanceName } from 'performance-types'
+import Preference from 'preference'
 import { isReactionName, REACTION_NAMES, type ReactionName } from 'reaction-types'
-import Time from 'time'
 import Timer from 'timer'
 import { getTimezonePreset } from 'timezone-model'
 
@@ -28,7 +31,8 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
           behavior?: {
             readonly companionIdle?: boolean
             onCompanionTap?: () => void
-            onCompanionPetting?: () => boolean
+            onCompanionPetting?: () => boolean | 'favorite'
+            onCompanionSignal?: () => boolean
             onCompanionMotion?: () => boolean
             launchMiniApp?: (id: string) => boolean
           }
@@ -54,15 +58,32 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   let lastIdle = ''
   let noticeBalloon = false // true only while our own low-battery balloon is on screen
   let interaction: CompanionInteraction | undefined
-  const isFree = (allowReaction = false) =>
+  const memory = new TouchMemory({
+    get: () => Preference.get('sc_touch', 'state'),
+    set: (value) => Preference.set('sc_touch', 'state', value),
+  })
+  const isFree = (allowReaction = false, ownTone = false) =>
     !closed &&
     controller?.companionIdle !== false &&
     !Modules.has('mod') &&
-    !robot.audio.isActive &&
+    (ownTone || !robot.audio.isActive) &&
     (allowReaction || !robot.reaction.status().active) &&
     !robot.performance.status().active &&
     (!remote || remote.state === 'standby' || remote.state === 'blocked')
+  const canInteract = () =>
+    !isCompanionIdleSuppressed(robot) && !battery?.isLow() && remote?.activationState !== 'active'
+  const signal = installSignal(
+    robot,
+    memory,
+    (ownTone) => isFree(false, ownTone) && canInteract() && !interaction?.reserved && !noticeBalloon,
+    () => timeContext()?.quiet === true,
+    () => {
+      interaction?.cancel()
+      lastAction = Date.now()
+    },
+  )
   const play = (name: PerformanceName) => {
+    signal.cancel()
     lastAction = Date.now()
     if (remote?.activationState === 'active') remote.deactivate()
     robot.ui.closeDrawer()
@@ -130,6 +151,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     options: REACTION_NAMES.map((name) => ({ value: name, label: reactionLabels[name] })),
     callback: (_target, value) => {
       if (!isReactionName(value)) return
+      signal.cancel()
       lastAction = Date.now()
       if (remote?.activationState === 'active') remote.deactivate()
       robot.performance.cancel()
@@ -143,6 +165,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   // which Modules.has reports; play-pack.architecture.ts keeps that removal whole.
   const playable = (module: string) => controller?.launchMiniApp !== undefined && Modules.has(module)
   const launch = (id: string) => {
+    signal.cancel()
     lastAction = Date.now()
     interaction?.cancel()
     robot.ui.closeDrawer()
@@ -172,6 +195,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       },
     })
   const start = () => {
+    signal.cancel()
     interaction?.cancel()
     lastAction = Date.now()
     robot.performance.cancel()
@@ -199,6 +223,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   })
   if (controller)
     controller.onCompanionTap = () => {
+      signal.cancel()
       lastAction = Date.now()
       if (remote) {
         if (remote.activationState === 'active' && remote.state !== 'standby' && remote.state !== 'blocked') {
@@ -208,6 +233,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       } else interaction?.faceTap()
     }
   const unsubscribe = remote?.subscribe((state, error) => {
+    signal.cancel()
     interaction?.cancel()
     lastAction = Date.now()
     noticeBalloon = false
@@ -226,7 +252,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     }
   })
   const boot = Timer.set(() => {
-    if (settings.greetingOnBoot !== 0 && settings.greetingOnBoot !== false && isFree()) {
+    if (settings.greetingOnBoot !== 0 && settings.greetingOnBoot !== false && !signal.active() && isFree()) {
       // Without a synced clock keep the original greeting path (no retry).
       const time = timeContext()
       if (time?.quiet) {
@@ -248,7 +274,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   let idle: ReturnType<typeof Timer.set> | undefined
   const removeTouch = robot.touchPanel?.subscribe((event) => {
     lastAction = Date.now()
-    interaction?.touch(event)
+    if (!signal.touch(event)) interaction?.touch(event)
   })
   const loadBatteryReader = (): (() => number | undefined) | undefined => {
     if (settings.lowBatteryNotice === 0 || settings.lowBatteryNotice === false) return undefined
@@ -266,6 +292,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     readLevel: loadBatteryReader(),
     timer: Timer,
     onLow: () => {
+      signal.cancel()
       if (!isFree() || (remote && remote.state !== 'standby')) return false
       robot.reaction.play('sleepy-yawn', { intensity: 0.2 })
       robot.showBalloon(localize('companion.lowBattery'))
@@ -280,9 +307,9 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     },
   })
   interaction = new CompanionInteraction({
-    now: () => (Number.isFinite(Time.ticks) ? Time.ticks : Date.now()),
-    available: () =>
-      isFree(true) && !isCompanionIdleSuppressed(robot) && !battery?.isLow() && remote?.activationState !== 'active',
+    memory,
+    now: monotonicNow,
+    available: () => !signal.active() && isFree(true) && canInteract(),
     intensity: () => (timeContext()?.quiet ? 0 : 0.25),
     timer: {
       set: (callback, delay) => Timer.set(callback, delay),
@@ -294,8 +321,18 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   if (controller) {
     // Preserve existing MOD-owned petting/IMU behavior. Additional touch play
     // stays out of MODs, conversations and Mini Apps.
-    controller.onCompanionPetting = controller.onCompanionMotion = () =>
-      Modules.has('mod') || interaction?.reserveLegacy() === true
+    controller.onCompanionSignal = signal.active
+    controller.onCompanionMotion = () =>
+      !signal.active() && (Modules.has('mod') || interaction?.reserveLegacy() === true)
+    controller.onCompanionPetting = () => {
+      if (signal.active()) return false
+      if (Modules.has('mod')) return true
+      if (!interaction?.reserveLegacy()) return false
+      const now = monotonicNow()
+      const special = memory.special('pet', now)
+      memory.record('pet', now)
+      return special ? 'favorite' : true
+    }
   }
   // Low battery stretches idle gaps and keeps only the calmest reaction.
   const getIdlePlan = () =>
@@ -325,7 +362,9 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
           settings.idleReactions !== false &&
           !isCompanionIdleSuppressed(robot) &&
           Date.now() - lastAction >= 30000 &&
-          isFree()
+          !signal.active() &&
+          isFree() &&
+          !signal.invite()
         ) {
           const quiet = timeContext()?.quiet === true
           const { candidates } = getIdlePlan()
@@ -345,6 +384,8 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   schedule()
   robot.lifecycle.onClose?.(() => {
     closed = true
+    signal.cancel()
+    memory.flush()
     interaction?.close()
     Timer.clear(boot)
     if (idle) Timer.clear(idle)
@@ -355,6 +396,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     if (controller) {
       controller.onCompanionTap = undefined
       controller.onCompanionPetting = undefined
+      controller.onCompanionSignal = undefined
       controller.onCompanionMotion = undefined
     }
   })

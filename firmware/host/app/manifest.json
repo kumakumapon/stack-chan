@@ -41,6 +41,8 @@
       "./companion-battery",
       "./companion-idle",
       "./companion-interaction",
+      "./companion-memory",
+      "./companion-signal",
       "./companion-time",
       "./focus-timer",
       "./focus-timer-model",

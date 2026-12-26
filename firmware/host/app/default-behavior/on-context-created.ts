@@ -84,7 +84,11 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
   const interactionController = (
     robot.ui.application as
       | {
-          behavior?: { onCompanionPetting?: () => boolean; onCompanionMotion?: () => boolean }
+          behavior?: {
+            onCompanionPetting?: () => boolean | 'favorite'
+            onCompanionMotion?: () => boolean
+            onCompanionSignal?: () => boolean
+          }
         }
       | undefined
   )?.behavior
@@ -676,6 +680,10 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
     robot.touchPanel.subscribe((event) => {
       const type = event.gesture
       trace(`[TouchPanel] gesture: ${type}\n`)
+      if (interactionController?.onCompanionSignal?.()) {
+        lastForwardSwipeTicks = lastBackwardSwipeTicks = undefined
+        return
+      }
       if (type !== 'forwardSwipe' && type !== 'backwardSwipe') return
 
       if (type === 'forwardSwipe') lastForwardSwipeTicks = event.ticks
@@ -686,11 +694,13 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
       const hasRecentBackwardSwipe =
         lastBackwardSwipeTicks !== undefined && event.ticks - lastBackwardSwipeTicks <= TOUCH_PANEL_PETTING_WINDOW_MS
       if (hasRecentForwardSwipe && hasRecentBackwardSwipe) {
-        if (interactionController?.onCompanionPetting?.() === false) {
+        const response = interactionController?.onCompanionPetting?.()
+        if (response === false) {
           lastForwardSwipeTicks = lastBackwardSwipeTicks = undefined
           return
         }
-        const pettingEmotion = [Emotion.HAPPY, Emotion.LOVE, Emotion.SPARKLING][pettingCount++ % 3]
+        const pettingEmotion =
+          response === 'favorite' ? Emotion.WINK : [Emotion.HAPPY, Emotion.LOVE, Emotion.SPARKLING][pettingCount++ % 3]
         trace(`[TouchPanel] petting detected: set emotion ${pettingEmotion} with heart effect\n`)
         if (pettingPreviousEmotion === undefined) pettingPreviousEmotion = currentEmotion
         if (pettingPreviousRotation === undefined) pettingPreviousRotation = { ...robot.pose.body.rotation }

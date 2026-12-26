@@ -278,7 +278,10 @@ try {
   await idleStatus.waitFor()
   assert.deepEqual(errors, [])
   assert.doesNotMatch(await page.getByRole('log').innerText(), /XS abort|stack overflow|\[main\] error/)
-  console.log('WASM touch play: tap variants, repeated taps, hold and manual priority ok')
+  const learned = await page.evaluate(() => JSON.parse(localStorage.getItem('stackchan.workshop.sc_touch.state')))
+  assert.deepEqual(learned?.history, ['tap', 'double', 'hold'], 'learn confirmed gestures once per burst')
+  assert.deepEqual(learned.pattern, [], 'everyday touch must not register a signal')
+  console.log('WASM touch play: tap variants, repeated taps, hold, learning and manual priority ok')
 
   await runMobileSimulatorPass({
     browser,

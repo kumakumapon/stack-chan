@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { RHYTHM_GAME_ROUNDS, RhythmGame } from './rhythm-game.js'
 
-function harness() {
+function harness(pattern?: readonly number[]) {
   let now = 0
   let available = true
   const timers: { at: number; active: boolean; fire(): void }[] = []
   const tones: { at: number; active: boolean }[] = []
   const results: number[] = []
   const game = new RhythmGame({
+    pattern,
     now: () => now,
     schedule(fire, delay) {
       const timer = { at: now + delay, active: true, fire }
@@ -210,5 +211,25 @@ test('silent and busy modes keep visual cues and grading; mute, replay and close
   assert.equal(h.game.snapshot().phase, 'closed')
   assert(!h.timers.some((t) => t.active))
   assert(!h.tones.some((t) => t.active))
+  assert.deepEqual(h.results, [])
+})
+
+test('a personal signal plays the taught intervals once and never publishes a game score', () => {
+  const pattern = [450, 950, 700, 300]
+  const h = harness(pattern)
+  h.game.start()
+  h.tap()
+  assert.deepEqual(h.demonstrate(), pattern)
+  h.tap()
+  for (const gap of pattern) {
+    h.advance(gap)
+    h.tap()
+  }
+  assert.equal(h.game.snapshot().phase, 'complete')
+  assert.deepEqual(h.results, [])
+  h.game.start()
+  h.demonstrate()
+  h.advance(13000)
+  assert.equal(h.game.snapshot().reason, 'timeout')
   assert.deepEqual(h.results, [])
 })

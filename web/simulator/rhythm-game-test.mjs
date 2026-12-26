@@ -77,6 +77,36 @@ try {
       if (!(g > r * 1.5 && g > b * 1.2)) await capture('failure')
       assert(g > r * 1.5 && g > b * 1.2, `successful rhythm turns the pad green: ${r},${g},${b}`)
     }
+    const head = page.getByRole('button', { name: '頭をタップ', exact: true })
+    if (!pet) {
+      // Open Play > Our signal > Teach 3 beats on the simulated LCD.
+      await tap(160, 110)
+      await tap(298, 22)
+      await page.clock.runFor(300)
+      await tap(240, 22)
+      await tap(240, 66)
+      await tap(240, 110)
+      await page.clock.runFor(400)
+      const reply = async () => {
+        await head.dispatchEvent('click')
+        await page.clock.runFor(600)
+        await head.dispatchEvent('click')
+        await page.clock.runFor(900)
+        await head.dispatchEvent('click')
+        await page.clock.runFor(250)
+      }
+      await reply()
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('stackchan.workshop.sc_touch.state')))
+      assert.equal(saved?.pattern?.length, 2, (await page.getByRole('log').innerText()).slice(-1800))
+      assert.deepEqual(saved.history, [], 'teaching is separate from preferences')
+      await page.clock.runFor(3200)
+      await reply()
+      const nod = page.getByText('再生中: リアクション=yes パフォーマンス=なし', { exact: true })
+      assert.equal(await nod.count(), 1, (await page.getByRole('log').innerText()).slice(-1800))
+      await capture('signal')
+      await page.clock.runFor(3000)
+      console.log('[Companion] LCD enrollment, head rhythm and nod passed')
+    }
     await open()
     await capture('ready')
     const initial = await image()
@@ -97,7 +127,6 @@ try {
     await tap(55, 200)
     await page.clock.runFor(3300)
     // Use the simulator's real head-touch bridge and recognizer, not direct game input.
-    const head = page.getByRole('button', { name: '頭をタップ', exact: true })
     await head.dispatchEvent('click')
     await page.clock.runFor(600)
     await head.dispatchEvent('click')

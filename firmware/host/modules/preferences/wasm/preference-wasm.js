@@ -18,8 +18,17 @@ const daily = (index) => ({
 
 const workshopPreference = native('xs_workshop_preference')
 const workshop = (domain, key) => {
-  if (!['sc_deck', 'sc_workshop', 'sc_inbox', 'sc_activity', 'sc_quiz', 'sc_quicktap', 'sc_fortune'].includes(domain))
-    return undefined
+  const domains = [
+    'sc_deck',
+    'sc_workshop',
+    'sc_inbox',
+    'sc_activity',
+    'sc_quiz',
+    'sc_quicktap',
+    'sc_fortune',
+    'sc_touch',
+  ]
+  if (!domains.includes(domain)) return undefined
   const call = (action, value) => {
     const result = JSON.parse(workshopPreference(JSON.stringify({ action, domain, key, value })))
     if (result.error) throw new Error(result.error)
