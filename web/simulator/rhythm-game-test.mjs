@@ -79,6 +79,10 @@ try {
     }
     const head = page.getByRole('button', { name: '頭をタップ', exact: true })
     if (!pet) {
+      // The boot greeting owns the head until its final motion has finished.
+      const idle = page.getByText('再生中: リアクション=なし パフォーマンス=なし', { exact: true })
+      for (let i = 0; i < 16 && !(await idle.count()); i++) await page.clock.runFor(500)
+      assert.equal(await idle.count(), 1, 'wait for the boot greeting to release the head')
       // Open Play > Our signal > Teach 3 beats on the simulated LCD.
       await tap(160, 110)
       await tap(298, 22)
