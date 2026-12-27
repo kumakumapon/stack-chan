@@ -718,6 +718,7 @@ test('carry mode is optional, yields to conversation and releases the sensor hoo
   const played: string[] = []
   let toggle: (() => void) | undefined
   let close: (() => void) | undefined
+  let current: string | null = null
   const imu: { onSample?(sample: { accelerometer: { x: number; y: number; z: number } }): void } = {}
   const remote = { state: 'standby', activationState: 'inactive', subscribe: () => () => undefined }
   const robot = {
@@ -727,8 +728,19 @@ test('carry mode is optional, yields to conversation and releases the sensor hoo
     conversation: { remoteSession: remote },
     performance: { status: () => ({ active: null }) },
     reaction: {
-      status: () => ({ active: null }),
-      playOwned: (name: string) => played.push(name),
+      status: () => ({ active: current }),
+      playOwned: (name: string) => {
+        played.push(name)
+        current = name
+        return {
+          ok: true,
+          cancel() {
+            if (current !== name) return false
+            current = null
+            return true
+          },
+        }
+      },
     },
     drawer: {
       addDrawerButton(button: { key: string; callback: () => void }) {
@@ -766,8 +778,9 @@ test('carry mode is optional, yields to conversation and releases the sensor hoo
     hold(0.4, 12)
     assert.deepEqual(played, ['head-cuddle'])
     assert(carryState(robot).held)
-    for (const x of [-0.4, 0.4, -0.4, 0.4]) hold(x, 8)
+    for (const x of [-0.4, 0.4, -0.4, 0.4]) hold(x, 4)
     assert(carryState(robot).sleeping)
+    assert.equal(current, null, 'only the pickup response yields to sleep')
     remote.activationState = 'active'
     hold(0.4, 2)
     assert(!carryState(robot).sleeping && carryState(robot).held)
@@ -781,5 +794,56 @@ test('carry mode is optional, yields to conversation and releases the sensor hoo
     resetPreference()
     Time.reset()
     Timer.reset()
+  }
+})
+
+test('a favorite rub invites another touch briefly, without nudging the user during other activities', async () => {
+  const { default: Time } = await import('../modules/testing/fakes/time.js')
+  const { resetPreference } = await import('../modules/testing/fakes/preference.js')
+  const originalTrace = globalThis.trace
+  const effects = new Set<unknown>()
+  const controller: { companionIdle: boolean; onCompanionPetting?: () => unknown } = { companionIdle: true }
+  let close: (() => void) | undefined
+  const robot = {
+    ui: {
+      application: { behavior: controller },
+      addEffect: (effect: unknown) => effects.add(effect),
+      removeEffect: (effect: unknown) => effects.delete(effect),
+    },
+    conversation: {},
+    audio: { isActive: false },
+    reaction: { status: () => ({ active: null }) },
+    performance: { status: () => ({ active: null }) },
+    drawer: { addDrawerButton: () => undefined },
+    lifecycle: {
+      onClose(handler: () => void) {
+        close = handler
+      },
+    },
+  }
+  try {
+    Timer.reset()
+    Time.reset()
+    resetModules()
+    resetPreference({ 'sc_touch.state': JSON.stringify({ history: ['pet', 'pet', 'pet'], pattern: [] }) })
+    globalThis.trace = () => undefined
+    installCompanion(robot, { config: { companion: { greetingOnBoot: false, idleReactions: false } } })
+    assert.equal(controller.onCompanionPetting?.(), 'favorite')
+    assert.equal(effects.size, 1)
+    Time.setTicks(3000)
+    Timer.advance(3000)
+    assert.equal(effects.size, 0)
+    assert.equal(controller.onCompanionPetting?.(), true)
+    assert.equal(effects.size, 0, 'a quick repeat should not request another rub')
+    controller.companionIdle = false
+    Time.setTicks(35000)
+    assert.equal(controller.onCompanionPetting?.(), false)
+    assert.equal(effects.size, 0)
+  } finally {
+    close?.()
+    globalThis.trace = originalTrace
+    resetPreference()
+    Timer.reset()
+    Time.reset()
   }
 })

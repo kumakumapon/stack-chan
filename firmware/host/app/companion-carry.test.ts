@@ -84,3 +84,14 @@ test('stale and missing measurements cannot finish a pickup or let go of a held 
   state.update({ x: 0, y: NaN, z: 0 }, 9200)
   assert(state.held)
 })
+
+test('a sustained nod from the robot itself and a rapid side-to-side shake are not pickups', () => {
+  const { state, hold } = harness()
+  hold(0, 10)
+  for (let i = 0; i < 30; i++) hold(i % 2 ? -0.4 : 0.4, 1)
+  assert(!state.held)
+  for (let t = 4000; t < 9000; t += 100) {
+    state.update({ x: 0, y: Math.cos(Math.PI / 9), z: Math.sin(Math.PI / 9) }, t)
+  }
+  assert(!state.held)
+})

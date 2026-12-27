@@ -8,14 +8,7 @@ import type {
   UIEffect,
 } from 'capabilities'
 import { SpeechBalloon } from 'effects/speech-balloon'
-import {
-  createFaceState,
-  Emotion,
-  type FaceEyeKey,
-  type FaceState,
-  type FaceThemeKey,
-  setColorRGB,
-} from 'face-state'
+import { createFaceState, Emotion, type FaceEyeKey, type FaceState, type FaceThemeKey, setColorRGB } from 'face-state'
 import {
   type Pose,
   type Rotation,

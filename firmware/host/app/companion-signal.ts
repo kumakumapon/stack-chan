@@ -132,6 +132,7 @@ export function installSignal(
   return {
     active,
     cancel,
+    notice,
     more() {
       const now = monotonicNow()
       if (active() || quiet() || now < nextRequest || !available(false, true)) return

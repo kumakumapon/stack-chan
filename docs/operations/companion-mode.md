@@ -8,7 +8,7 @@ The drawer groups conversation controls, play (greeting, song, dance, cheer, roc
 
 **遊ぶ → 抱っこモード** toggles automatic detection on IMU-equipped hosts. It defaults to on. Only the toggle is saved with touch preferences. No movement history or sleep state is persisted.
 
-1. Start upright for at least half a second, then cradle the robot at a moderate tilt (about 20–35 degrees) for at least 0.7 seconds. A gentle expression marks pickup.
+1. Start upright for at least half a second, then cradle the robot with a moderate left or right tilt (about 20–35 degrees) for at least 0.7 seconds. A gentle expression marks pickup.
 2. Rock left and right, changing sides four times, about 0.4–1.8 seconds apart. The eyes stay closed until a head touch, another activity, or set-down.
 3. Set the robot upright for two seconds for a short, smiling greeting. In the WASM simulator use **左に抱っこ**, **右に抱っこ** and **直立** in the IMU panel.
 

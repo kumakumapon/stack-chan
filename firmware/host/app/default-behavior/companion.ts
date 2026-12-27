@@ -89,8 +89,21 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       lastAction = Date.now()
     },
   )
-  const play = (name: PerformanceName) => {
+  let cuddle: { cancel(): boolean } | undefined
+  const stopCuddle = () => {
+    cuddle?.cancel()
+    cuddle = undefined
+  }
+  const wake = () => {
+    stopCuddle()
     carry.wake()
+  }
+  const respond = (name: ReactionName) => {
+    const result = robot.reaction.playOwned?.(name)
+    if (result?.ok) cuddle = result
+  }
+  const play = (name: PerformanceName) => {
+    wake()
     signal.cancel()
     lastAction = Date.now()
     if (remote?.activationState === 'active') remote.deactivate()
@@ -159,7 +172,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     options: REACTION_NAMES.map((name) => ({ value: name, label: reactionLabels[name] })),
     callback: (_target, value) => {
       if (!isReactionName(value)) return
-      carry.wake()
+      wake()
       signal.cancel()
       lastAction = Date.now()
       if (remote?.activationState === 'active') remote.deactivate()
@@ -177,6 +190,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     signal.cancel()
     lastAction = Date.now()
     interaction?.cancel()
+    wake()
     robot.ui.closeDrawer()
     controller?.launchMiniApp?.(id)
   }
@@ -204,7 +218,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       },
     })
   const start = () => {
-    carry.wake()
+    wake()
     signal.cancel()
     interaction?.cancel()
     lastAction = Date.now()
@@ -233,7 +247,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   })
   if (controller)
     controller.onCompanionTap = () => {
-      carry.wake()
+      wake()
       signal.cancel()
       lastAction = Date.now()
       if (remote) {
@@ -244,7 +258,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       } else interaction?.faceTap()
     }
   const unsubscribe = remote?.subscribe((state, error) => {
-    carry.wake()
+    wake()
     signal.cancel()
     interaction?.cancel()
     lastAction = Date.now()
@@ -289,8 +303,8 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     lastAction = Date.now()
     if (carry.held) {
       if (event.gesture === 'press') {
-        carry.wake()
-        if (isFree() && canInteract()) robot.reaction.playOwned?.('head-cuddle')
+        wake()
+        if (isFree() && canInteract()) respond('head-cuddle')
       }
       return
     }
@@ -312,8 +326,9 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     readLevel: loadBatteryReader(),
     timer: Timer,
     onLow: () => {
+      wake()
       signal.cancel()
-      if (carry.held || !isFree() || (remote && remote.state !== 'standby')) return false
+      if (!isFree() || (remote && remote.state !== 'standby')) return false
       robot.reaction.play('sleepy-yawn', { intensity: 0.2 })
       robot.showBalloon(localize('companion.lowBattery'))
       noticeBalloon = true
@@ -342,7 +357,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   if (controller) {
     // Preserve existing MOD-owned petting/IMU behavior. Additional touch play
     // stays out of MODs, conversations and Mini Apps.
-    controller.onCompanionSignal = () => carry.held || signal.active()
+    controller.onCompanionSignal = signal.active
     controller.onCompanionMotion = () =>
       !carry.held && !signal.active() && (Modules.has('mod') || interaction?.reserveLegacy() === true)
     controller.onCompanionPetting = () => {
@@ -365,14 +380,18 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       kind: 'toggle',
       initialState: memory.carry,
       callback: () => {
-        if (memory.setCarry(!memory.carry)) carry.reset()
-        else robot.showBalloon(localize('signal.error'))
+        if (memory.setCarry(!memory.carry)) {
+          stopCuddle()
+          carry.reset()
+        } else signal.notice('signal.error')
         robot.drawer.setDrawerButtonState('companion-carry', memory.carry)
       },
     })
     imu.onSample = (sample) => {
       if (closed || !memory.carry) return
       const change = carry.update(sample.accelerometer, monotonicNow())
+      if (cuddle && (change || !isFree(true) || !canInteract())) stopCuddle()
+      if (cuddle && !robot.reaction.status().active) cuddle = undefined
       if (change === 'lift') {
         // Lock precedes cancellation so restoring a previous gesture cannot move the neck.
         signal.cancel()
@@ -381,13 +400,13 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       }
       if (!change && !carry.sleeping) return
       const ready = isFree() && canInteract() && !noticeBalloon
-      if (!ready) carry.wake()
-      if (!change) return
+      if (!ready) wake()
+      if (!change || (change === 'sleep' && !carry.sleeping)) return
       lastAction = Date.now()
       trace(`[carry] ${change}\n`)
       if (!ready || timeContext()?.quiet) return
-      if (change === 'lift') robot.reaction.playOwned?.('head-cuddle')
-      if (change === 'land') robot.reaction.playOwned?.('happy-sparkle')
+      if (change === 'lift') respond('head-cuddle')
+      if (change === 'land') respond('happy-sparkle')
     }
   }
   // Low battery stretches idle gaps and keeps only the calmest reaction.
@@ -442,6 +461,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   robot.lifecycle.onClose?.(() => {
     closed = true
     if (imu && !Modules.has('mod')) imu.onSample = undefined
+    stopCuddle()
     carry.reset()
     carry.onLift = undefined
     signal.cancel()

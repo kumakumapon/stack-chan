@@ -84,6 +84,8 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
   let motionDetectRestoreTimer: ReturnType<typeof Timer.set> | undefined
   let motionDetectPreviousEmotion: Emotion | undefined
   let pettingCount = 0
+  let isFollowing = false
+  let closed = false
   const interactionController = (
     robot.ui.application as
       | {
@@ -153,6 +155,9 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
   }
   carry.onLift = () => {
     robot.lookAway()
+    if (isFollowing) {
+      void robot.setTorque(false).catch((error) => trace(`[Look] release error ${errorMessage(error)}\n`))
+    }
     const previous = pettingPreviousEmotion ?? motionDetectPreviousEmotion
     cancelPetting()
     if (motionDetectRestoreTimer) Timer.clear(motionDetectRestoreTimer)
@@ -423,12 +428,15 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
   /**
    * Look around (Drawer toggle)
    */
-  let isFollowing = false
   const toggleLookAround = async () => {
     if (carry.held) return
     const nextFollowing = !isFollowing
     try {
       await robot.setTorque(nextFollowing)
+      if (closed || carry.held) {
+        if (nextFollowing) await robot.setTorque(false)
+        return
+      }
       isFollowing = nextFollowing
       robot.drawer.setDrawerButtonState('toggleLookAround', isFollowing)
       const text = isFollowing ? 'looking' : 'look away'
@@ -451,7 +459,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
     trace(`looking at: [${x}, ${y}, ${z}]\n`)
     robot.lookAt([x, y, z])
   }
-  Timer.repeat(targetLoop, 5000)
+  const lookTimer = Timer.repeat(targetLoop, 5000)
   addDiagnostic({
     key: 'toggleLookAround',
     label: localize('drawer.lookAround'),
@@ -476,7 +484,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
       robot.showBalloon('moving...')
       await robot.setTorque(true)
       for (const rotation of rotations) {
-        if (carry.held) break
+        if (closed || carry.held) break
         await robot.setPose(poseForRotation(rotation))
         await wait(1000)
       }
@@ -693,10 +701,11 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
     }
   }
 
+  let removePetting: (() => void) | undefined
   if (robot.touchPanel != null) {
     let lastForwardSwipeTicks: number | undefined
     let lastBackwardSwipeTicks: number | undefined
-    robot.touchPanel.subscribe((event) => {
+    removePetting = robot.touchPanel.subscribe((event) => {
       const type = event.gesture
       trace(`[TouchPanel] gesture: ${type}\n`)
       if (carry.held || interactionController?.onCompanionSignal?.()) {
@@ -770,4 +779,11 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
       }
     })
   }
+  robot.lifecycle.onClose?.(() => {
+    closed = true
+    Timer.clear(lookTimer)
+    cancelPetting()
+    if (motionDetectRestoreTimer) Timer.clear(motionDetectRestoreTimer)
+    removePetting?.()
+  })
 }

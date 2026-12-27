@@ -40,7 +40,10 @@ export class CarryState {
       if (!this.held && (gap > 350 || !a || a.y / magnitude < 0.78)) this.#ready = false
       if (!steady || !a || a.y / magnitude < 0.78) return
     }
-    const upright = a.y / magnitude > 0.99
+    // Pitch can come from our own nod or rub. Only a sustained lateral lean
+    // can represent pickup, and the neck need not be centered on set-down.
+    const lateral = a.x / magnitude
+    const upright = a.y / magnitude > 0.9 && Math.abs(lateral) < 0.14
     if (!this.held && !this.#ready) {
       if (!upright) this.#since = undefined
       else this.#since ??= now
@@ -51,12 +54,14 @@ export class CarryState {
       return
     }
     if (!this.held) {
-      if (a.y / magnitude > 0.955) this.#since = undefined
-      else this.#since ??= now
+      const lean = Math.abs(lateral) >= 0.3 ? Math.sign(lateral) : 0
+      if (!lean || lean !== this.#candidate) this.#since = undefined
+      if (lean) this.#since ??= now
+      this.#candidate = lean
       if (this.#since !== undefined && now - this.#since >= 700) {
         this.#since = undefined
         this.held = true
-        this.#side = this.#candidate = Math.sign(a.x)
+        this.#side = lean
         this.#changed = now
         return 'lift'
       }
@@ -70,7 +75,7 @@ export class CarryState {
     }
     if (this.sleeping) return
     if (now - this.#changed > 1800) this.#turns = 0
-    const side = Math.abs(a.x / magnitude) >= 0.25 ? Math.sign(a.x) : 0
+    const side = Math.abs(lateral) >= 0.25 ? Math.sign(lateral) : 0
     // Require two samples on the new side. A single spike cannot count as a rock.
     if (side && this.#candidate === side && side !== this.#side) {
       const elapsed = now - this.#changed

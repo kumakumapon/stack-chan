@@ -324,7 +324,11 @@ test('a favorite stroke retains its direction and asks for more only on a specia
   let requests = 0
   const h = harness(memory, () => requests++)
   for (let i = 0; i < 5; i++) {
+    h.send('press')
+    h.advance(100)
     h.send('backwardSwipe')
+    h.advance(100)
+    h.send('release')
     h.advance(2000)
     h.finish()
     h.advance(9000)

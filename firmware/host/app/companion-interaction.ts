@@ -73,7 +73,7 @@ export class CompanionInteraction {
       const pressed = this.#pressed
       this.#pressed = false
       this.#clear('hold')
-      if (this.#swiped && this.#stroke) this.#scheduleStroke()
+      if (pressed && this.#swiped && this.#stroke) this.#scheduleStroke()
       if (!pressed || this.#swiped || this.#held || !event.tap) return
       this.#taps = Math.min(3, this.#taps + 1)
       this.#schedule('taps', 350, () => {
@@ -93,8 +93,8 @@ export class CompanionInteraction {
         this.reserveLegacy()
         return
       }
+      this.#clear('stroke')
       this.#stroke = { direction: event.gesture, at: now }
-      this.#scheduleStroke()
     }
   }
 
