@@ -3,12 +3,14 @@ import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { writeAliasPackage, writeAliasPackageSubpath } from '../modules/testing/node-alias-package.js'
+import { carryState } from './companion-carry.js'
 import { isCompanionIdleSuppressed, suppressCompanionIdle } from './companion-idle.js'
 
 const appRoot = dirname(fileURLToPath(import.meta.url))
 const hostRoot = resolve(process.cwd(), 'host')
 const compiledHost = resolve(appRoot, '..')
 writeAliasPackage(hostRoot, 'reaction-types', resolve(compiledHost, 'modules/reaction/reaction-types.js'))
+writeAliasPackage(hostRoot, 'companion-carry', resolve(appRoot, 'companion-carry.js'))
 writeAliasPackage(hostRoot, 'companion-idle', resolve(appRoot, 'companion-idle.js'))
 writeAliasPackage(hostRoot, 'companion-interaction', resolve(appRoot, 'companion-interaction.js'))
 writeAliasPackage(hostRoot, 'companion-memory', resolve(appRoot, 'companion-memory.js'))
@@ -706,5 +708,142 @@ test('the janken and fortune drawer entries open the play pack games, or keep th
   } finally {
     globalThis.trace = originalTrace
     resetModules()
+  }
+})
+
+test('carry mode is optional, yields to conversation and releases the sensor hook on close', async () => {
+  const { default: Time } = await import('../modules/testing/fakes/time.js')
+  const { resetPreference } = await import('../modules/testing/fakes/preference.js')
+  const originalTrace = globalThis.trace
+  const played: string[] = []
+  let toggle: (() => void) | undefined
+  let close: (() => void) | undefined
+  let current: string | null = null
+  const imu: { onSample?(sample: { accelerometer: { x: number; y: number; z: number } }): void } = {}
+  const remote = { state: 'standby', activationState: 'inactive', subscribe: () => () => undefined }
+  const robot = {
+    imu,
+    ui: { application: { behavior: { companionIdle: true } } },
+    audio: { isActive: false },
+    conversation: { remoteSession: remote },
+    performance: { status: () => ({ active: null }) },
+    reaction: {
+      status: () => ({ active: current }),
+      playOwned: (name: string) => {
+        played.push(name)
+        current = name
+        return {
+          ok: true,
+          cancel() {
+            if (current !== name) return false
+            current = null
+            return true
+          },
+        }
+      },
+    },
+    drawer: {
+      addDrawerButton(button: { key: string; callback: () => void }) {
+        if (button.key === 'companion-carry') toggle = button.callback
+      },
+      setDrawerButtonState() {},
+    },
+    lifecycle: {
+      onClose(handler: () => void) {
+        close = handler
+      },
+    },
+  }
+  let now = 0
+  const hold = (x: number, samples: number) => {
+    for (let i = 0; i < samples; i++) {
+      now += 100
+      Time.setTicks(now)
+      imu.onSample?.({ accelerometer: { x, y: Math.sqrt(1 - x * x), z: 0 } })
+    }
+  }
+  try {
+    Timer.reset()
+    resetPreference()
+    resetModules()
+    globalThis.trace = () => undefined
+    installCompanion(robot, { config: { companion: { greetingOnBoot: false, idleReactions: false } } })
+    assert(toggle)
+    toggle()
+    hold(0, 10)
+    hold(0.4, 12)
+    assert(!carryState(robot).held)
+    toggle()
+    hold(0, 10)
+    hold(0.4, 12)
+    assert.deepEqual(played, ['head-cuddle'])
+    assert(carryState(robot).held)
+    for (const x of [-0.4, 0.4, -0.4, 0.4]) hold(x, 4)
+    assert(carryState(robot).sleeping)
+    assert.equal(current, null, 'only the pickup response yields to sleep')
+    remote.activationState = 'active'
+    hold(0.4, 2)
+    assert(!carryState(robot).sleeping && carryState(robot).held)
+    hold(0, 25)
+    assert.deepEqual(played, ['head-cuddle'])
+    assert(!carryState(robot).held)
+    close?.()
+    assert.equal(imu.onSample, undefined)
+  } finally {
+    globalThis.trace = originalTrace
+    resetPreference()
+    Time.reset()
+    Timer.reset()
+  }
+})
+
+test('a favorite rub invites another touch briefly, without nudging the user during other activities', async () => {
+  const { default: Time } = await import('../modules/testing/fakes/time.js')
+  const { resetPreference } = await import('../modules/testing/fakes/preference.js')
+  const originalTrace = globalThis.trace
+  const effects = new Set<unknown>()
+  const controller: { companionIdle: boolean; onCompanionPetting?: () => unknown } = { companionIdle: true }
+  let close: (() => void) | undefined
+  const robot = {
+    ui: {
+      application: { behavior: controller },
+      addEffect: (effect: unknown) => effects.add(effect),
+      removeEffect: (effect: unknown) => effects.delete(effect),
+    },
+    conversation: {},
+    audio: { isActive: false },
+    reaction: { status: () => ({ active: null }) },
+    performance: { status: () => ({ active: null }) },
+    drawer: { addDrawerButton: () => undefined },
+    lifecycle: {
+      onClose(handler: () => void) {
+        close = handler
+      },
+    },
+  }
+  try {
+    Timer.reset()
+    Time.reset()
+    resetModules()
+    resetPreference({ 'sc_touch.state': JSON.stringify({ history: ['pet', 'pet', 'pet'], pattern: [] }) })
+    globalThis.trace = () => undefined
+    installCompanion(robot, { config: { companion: { greetingOnBoot: false, idleReactions: false } } })
+    assert.equal(controller.onCompanionPetting?.(), 'favorite')
+    assert.equal(effects.size, 1)
+    Time.setTicks(3000)
+    Timer.advance(3000)
+    assert.equal(effects.size, 0)
+    assert.equal(controller.onCompanionPetting?.(), true)
+    assert.equal(effects.size, 0, 'a quick repeat should not request another rub')
+    controller.companionIdle = false
+    Time.setTicks(35000)
+    assert.equal(controller.onCompanionPetting?.(), false)
+    assert.equal(effects.size, 0)
+  } finally {
+    close?.()
+    globalThis.trace = originalTrace
+    resetPreference()
+    Timer.reset()
+    Time.reset()
   }
 })

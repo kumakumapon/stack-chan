@@ -29,6 +29,7 @@ export default class IMU {
   #lastSample: IMUSample = {}
   #sampleErrorReported = false
   onEvent: (event: IMUInputEvent) => void
+  onSample?: (sample: IMUSample) => void
 
   constructor(IMUConstructor: IMUConstructor, options: IMUOptions = {}) {
     this.#recognizer = new MotionRecognizer(options)
@@ -60,6 +61,7 @@ export default class IMU {
         return
       }
       const motion = this.#recognizer.update(sample, ticks)
+      this.onSample?.(sample)
       if (motion) this.onEvent?.(createIMUInputEvent(motion.type, ticks))
     }, this.#interval)
   }
@@ -73,6 +75,7 @@ export default class IMU {
 
   close(): void {
     this.stop()
+    this.onSample = undefined
     this.#driver.close?.()
   }
 }

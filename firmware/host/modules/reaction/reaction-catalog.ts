@@ -14,6 +14,20 @@ function timeline(name: ReactionName, frames: readonly ReactionFrame[], duration
   return Object.freeze({ name, frames: Object.freeze(frames), durationMs })
 }
 
+/** Follow the stroke, lean into the hand and briefly close both eyes. */
+function stroke(name: 'look-touch-left' | 'look-touch-right', yaw: number): ReactionTimeline {
+  return timeline(
+    name,
+    [
+      { at: 0, emotion: 'CURIOUS', head: { yaw, pitch: -0.08, durationMs: 400 } },
+      { at: 450, emotion: 'RELAXED', eyes: { leftOpen: 0, rightOpen: 0 }, effect: 'heart' },
+      { at: 950, emotion: 'LOVE', eyes: { leftOpen: 1, rightOpen: 1 }, head: { yaw: 0, pitch: 0, durationMs: 400 } },
+      { at: 1350, effect: null },
+    ],
+    1600,
+  )
+}
+
 // Initialize entries in place so their intermediate module bindings do not
 // consume XS keys. Public names, values and lookup identity stay the same.
 export const REACTION_CATALOG: Readonly<Record<ReactionName, ReactionTimeline>> = Object.freeze({
@@ -167,7 +181,8 @@ export const REACTION_CATALOG: Readonly<Record<ReactionName, ReactionTimeline>> 
     'love',
     [
       { at: 0, emotion: 'SHY', hand: 'cheer', effect: 'heart', light: { r: 255, g: 100, b: 170, durationMs: 600 } },
-      { at: 500, emotion: 'LOVE', head: { pitch: -0.12, durationMs: 300 } },
+      { at: 500, emotion: 'LOVE', eyes: { leftOpen: 0, rightOpen: 0 }, head: { pitch: -0.12, durationMs: 300 } },
+      { at: 950, eyes: { leftOpen: 1, rightOpen: 1 } },
       { at: 1100, head: { pitch: 0, durationMs: 300 } },
     ],
     1800,
@@ -302,24 +317,8 @@ export const REACTION_CATALOG: Readonly<Record<ReactionName, ReactionTimeline>> 
     ],
     1800,
   ),
-  'look-touch-left': timeline(
-    'look-touch-left',
-    [
-      { at: 0, emotion: 'FOCUSED', head: { yaw: -0.24, pitch: -0.05, durationMs: 350 } },
-      { at: 500, emotion: 'CURIOUS' },
-      { at: 900, head: { yaw: 0, pitch: 0, durationMs: 350 } },
-    ],
-    1500,
-  ),
-  'look-touch-right': timeline(
-    'look-touch-right',
-    [
-      { at: 0, emotion: 'FOCUSED', head: { yaw: 0.24, pitch: -0.05, durationMs: 350 } },
-      { at: 500, emotion: 'CURIOUS' },
-      { at: 900, head: { yaw: 0, pitch: 0, durationMs: 350 } },
-    ],
-    1500,
-  ),
+  'look-touch-left': stroke('look-touch-left', -0.2),
+  'look-touch-right': stroke('look-touch-right', 0.2),
   'happy-sparkle': timeline(
     'happy-sparkle',
     [

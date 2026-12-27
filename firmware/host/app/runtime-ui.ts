@@ -8,14 +8,7 @@ import type {
   UIEffect,
 } from 'capabilities'
 import { SpeechBalloon } from 'effects/speech-balloon'
-import {
-  createFaceState,
-  type Emotion,
-  type FaceEyeKey,
-  type FaceState,
-  type FaceThemeKey,
-  setColorRGB,
-} from 'face-state'
+import { createFaceState, Emotion, type FaceEyeKey, type FaceState, type FaceThemeKey, setColorRGB } from 'face-state'
 import {
   type Pose,
   type Rotation,
@@ -36,6 +29,7 @@ type RuntimeUIPose = {
 }
 
 type RuntimeUIOptions = {
+  sleeping?(): boolean
   getContext: () => StackchanContext
   getPose: () => RuntimeUIPose
   getGazePoint: () => Vector3 | null | undefined
@@ -155,9 +149,11 @@ export class StackchanRuntimeUI {
     const pose = this.#options.getPose()
     const gazePoint = this.#options.getGazePoint()
     this.#faceState.mouth.open = this.#mouthOpen
-    this.#faceState.eyes.left.open = this.#eyeOpen.left
-    this.#faceState.eyes.right.open = this.#eyeOpen.right
-    this.#faceState.emotion = this.#emotion
+    // Render sleep without overwriting the user's selected face or the reaction snapshot.
+    const sleeping = this.#options.sleeping?.()
+    this.#faceState.eyes.left.open = sleeping ? 0 : this.#eyeOpen.left
+    this.#faceState.eyes.right.open = sleeping ? 0 : this.#eyeOpen.right
+    this.#faceState.emotion = sleeping ? Emotion.SLEEPY : this.#emotion
 
     if (gazePoint != null) {
       writeBodyRelativeVector3(this.#relativeGazePoint, gazePoint, pose.body.rotation)

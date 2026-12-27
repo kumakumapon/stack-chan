@@ -411,3 +411,26 @@ test('studio validates imported cues, respects ownership and cancels queued work
   assert.equal(fakes.sayCalls.length, 0)
   runtime.close()
 })
+
+test('carrying blocks new head commands and a move waiting for torque without blocking the timeline', async () => {
+  const fakes = createFakes()
+  let held = true
+  fakes.deps.headBlocked = () => held
+  const stage = createReactionStage(fakes.deps)
+  const done: boolean[] = []
+  const move = () => stage.setHead({ yaw: 0.15, pitch: 0 }, 300, (ok) => done.push(ok))
+  move()
+  assert.deepEqual(fakes.torqueCalls, [])
+  held = false
+  move()
+  held = true
+  await flush()
+  stage.releaseHead()
+  assert.deepEqual(fakes.torqueCalls, [true, false])
+  assert.equal(fakes.setPoseCalls.length, 0)
+  assert.deepEqual(done, [true, true])
+  held = false
+  move()
+  await flush()
+  assert.equal(fakes.setPoseCalls.length, 1)
+})

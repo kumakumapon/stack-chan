@@ -12,6 +12,7 @@ function validPattern(value: unknown): value is number[] {
 /** Save only gestures and relative intervals. No timestamps, identity or Pet rewards. */
 export class TouchMemory {
   #history: TouchKind[] = []
+  #carry = true
   #pattern: number[] = []
   #last: Partial<Record<TouchKind, number>> = {}
   #repeats = 0
@@ -23,13 +24,24 @@ export class TouchMemory {
     try {
       const raw = storage.get()
       if (typeof raw !== 'string' || raw.length > 512) return
-      const { history, pattern } = JSON.parse(raw)
+      const { history, pattern, carry } = JSON.parse(raw)
+      this.#carry = carry !== false
       if (validPattern(pattern)) this.#pattern = pattern
       if (Array.isArray(history) && history.length <= 16 && history.every((kind) => KINDS.includes(kind)))
         this.#history = history
     } catch {
       // A damaged or unavailable preference must not disable ordinary touch play.
     }
+  }
+
+  get carry(): boolean {
+    return this.#carry
+  }
+
+  setCarry(enabled: boolean): boolean {
+    if (!this.#save(this.#history, this.#pattern, enabled)) return false
+    this.#carry = enabled
+    return true
   }
 
   get pattern(): readonly number[] {
@@ -88,9 +100,9 @@ export class TouchMemory {
     return this.#dirty === 0 || this.#save(this.#history, this.#pattern)
   }
 
-  #save(history: TouchKind[], pattern: readonly number[]): boolean {
+  #save(history: TouchKind[], pattern: readonly number[], carry = this.#carry): boolean {
     try {
-      this.#write(JSON.stringify({ history, pattern }))
+      this.#write(JSON.stringify({ history, pattern, carry }))
       this.#dirty = 0
       return true
     } catch {

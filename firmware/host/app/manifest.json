@@ -39,6 +39,7 @@
       "./compose",
       "./motion-driver-factory",
       "./companion-battery",
+      "./companion-carry",
       "./companion-idle",
       "./companion-interaction",
       "./companion-memory",

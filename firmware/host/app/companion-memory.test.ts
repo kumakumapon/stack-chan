@@ -91,3 +91,18 @@ test('enrollment measures three to five taps, filters bounce and expires abandon
   assert.equal(partial.tap(650), 'invalid')
   assert(partial.expired(2600))
 })
+
+test('the carry switch survives restarts and is independent of learned touches and signals', () => {
+  const state = storage()
+  const memory = new TouchMemory(state)
+  assert(memory.carry)
+  assert(memory.setCarry(false))
+  assert(memory.teach([400, 600]))
+  memory.record('tap', 0)
+  assert(memory.reset())
+  const restored = new TouchMemory(state)
+  assert(!restored.carry)
+  assert.deepEqual(restored.pattern, [400, 600])
+  assert(restored.setCarry(true))
+  assert(new TouchMemory(state).carry)
+})

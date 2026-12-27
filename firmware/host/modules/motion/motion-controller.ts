@@ -48,6 +48,7 @@ export type MotionControllerConstructorParam = {
 }
 
 type MotionControllerOptions = {
+  headBlocked?(): boolean
   isPaused: () => boolean
 }
 
@@ -208,7 +209,7 @@ export class MotionController {
       }
 
       const gazePoint = this.#gazePoint
-      if (!this.#isMoving && gazePoint != null) {
+      if (!this.#isMoving && gazePoint != null && !this.#options.headBlocked?.()) {
         writeBodyRelativeVector3(this.#relativeGazePoint, gazePoint, this.#pose.body.rotation)
         writeRotationFromVector3(this.#relativeGazeRotation, this.#relativeGazePoint)
         const y = this.#relativeGazeRotation.y
@@ -241,6 +242,11 @@ export class MotionController {
       this.#isMoving = false
       this.updating = false
       this.#stopPosePollingIfIdle()
+      return
+    }
+    if (this.#options.headBlocked?.()) {
+      this.updating = false
+      this.#releaseTorque()
       return
     }
     try {

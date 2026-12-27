@@ -11,6 +11,7 @@ type Pending = 'hold' | 'taps' | 'stroke' | 'watch'
 type Variant = 'tap' | 'double' | 'hold'
 type InteractionDependencies = {
   memory?: TouchMemory
+  more?(): void
   now(): number
   available(): boolean
   intensity(): number
@@ -72,6 +73,7 @@ export class CompanionInteraction {
       const pressed = this.#pressed
       this.#pressed = false
       this.#clear('hold')
+      if (pressed && this.#swiped && this.#stroke) this.#scheduleStroke()
       if (!pressed || this.#swiped || this.#held || !event.tap) return
       this.#taps = Math.min(3, this.#taps + 1)
       this.#schedule('taps', 350, () => {
@@ -91,12 +93,20 @@ export class CompanionInteraction {
         this.reserveLegacy()
         return
       }
+      this.#clear('stroke')
       this.#stroke = { direction: event.gesture, at: now }
-      this.#schedule('stroke', 1600, () => {
-        this.#stroke = undefined
-        this.#play(event.gesture === 'forwardSwipe' ? 'look-touch-right' : 'look-touch-left', 'stroke')
-      })
     }
+  }
+
+  #scheduleStroke(): void {
+    if (!this.#stroke) return
+    const delay = Math.max(0, this.#stroke.at + 1600 - this.#deps.now())
+    this.#schedule('stroke', delay, () => {
+      if (this.#pressed || !this.#stroke) return
+      const { direction } = this.#stroke
+      this.#stroke = undefined
+      this.#play(direction === 'forwardSwipe' ? 'look-touch-right' : 'look-touch-left', 'stroke')
+    })
   }
 
   faceTap(): boolean {
@@ -150,11 +160,13 @@ export class CompanionInteraction {
     if (this.#deps.reaction.status().active && !this.#owner?.cancel()) return false
     this.#owner = undefined
     const memory = this.#deps.memory
-    const response = kind && memory?.special(kind, now) ? 'love' : name
+    const special = kind && memory?.special(kind, now)
+    const response = special && kind !== 'stroke' ? 'love' : name
     const result = this.#deps.reaction.playOwned?.(response, { intensity: this.#deps.intensity() })
     if (!result?.ok) return false
     if (kind) memory?.record(kind, now)
     this.#owner = result
+    if (special) this.#deps.more?.()
     this.#nextAction = now + 900
     this.#deps.trace(`[interaction] ${response}\n`)
     this.#watch()
