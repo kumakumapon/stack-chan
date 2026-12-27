@@ -4,13 +4,27 @@ The standard M5StackChan CoreS3 build and WASM simulator share Companion behavio
 
 The drawer groups conversation controls, play (greeting, song, dance, cheer, rock-paper-scissors), settings, and diagnostics. Existing camera, servo, LED, tone, and recording diagnostics remain available.
 
+## Cuddle mode and rocking to sleep
+
+**遊ぶ → 抱っこモード** toggles automatic detection on IMU-equipped hosts. It defaults to on. Only the toggle is saved with touch preferences. No movement history or sleep state is persisted.
+
+1. Start upright for at least half a second, then cradle the robot at a moderate tilt (about 20–35 degrees) for at least 0.7 seconds. A gentle expression marks pickup.
+2. Rock left and right, changing sides four times, about 0.4–1.8 seconds apart. The eyes stay closed until a head touch, another activity, or set-down.
+3. Set the robot upright for two seconds for a short, smiling greeting. In the WASM simulator use **左に抱っこ**, **右に抱っこ** and **直立** in the IMU panel.
+
+The IMU estimates posture. A purely vertical lift can go undetected, and holding the robot upright can look like set-down. Keep fingers clear of the neck. While held, automated head targets and pending petting moves are suppressed. Conversation, manually requested performances and Mini Apps take priority over cuddle feedback. Quiet hours mute the greeting. MODs keep their own handling.
+
+For hardware acceptance, check brief bumps, carry during an ongoing rub, rocking speed, wake by touch, upright return, and persistence of the switch after reboot. Check that automatic head motion stops while held and resumes after set-down.
+
 ## Favorite touch and our signal
 
 In **遊ぶ → なで方の好み** choose **好みを見る** to see the favorite or **好みをリセット** to start learning again. The five gestures are a tap, multiple taps, a hold, a one-way stroke and a back-and-forth rub. Only accepted head gestures count, at most once per kind in 10 seconds. A unique leader with at least three of the last 16 samples becomes the favorite. The next qualifying repeat and then every third repeat gets a special response (love, or a wink during the existing rub motion). Other gestures still work normally. Saving happens in batches of three and at shutdown. A sudden power loss can discard up to two pending samples.
 
+After a one-way stroke, release the panel and allow time for the return-stroke window. Stack-chan turns slightly toward the stroke, closes its eyes and shows a heart. A favorite response can also ask **もっとなでて！** at most once every 30 seconds outside quiet hours. The prompt disappears automatically and requires no reply.
+
 In **遊ぶ → ふたりの合図** choose **3拍を教える**, **4拍を教える** or **5拍を教える** and tap the head that many times. Use short taps spaced 250–1600 ms apart. Wait for the replay and **きみの番だよ**, then repeat the rhythm for a nod. **合図で遊ぶ** replays it. Teaching a complete new rhythm replaces the previous one. **合図を消す** forgets only the signal. Registration and replies do not teach the favorite or grant Virtual Pet or rhythm game rewards.
 
-With idle reactions enabled, the robot can occasionally initiate a saved signal (20% per eligible idle opportunity, at least 15 minutes after boot or the last exchange). The invitation ends quietly if no one responds within 12 seconds. A conversation, MOD, Mini App, focus session, low battery indication or quiet hours takes priority. Outside registration and reply windows, ordinary taps never trigger a signal. The device stores only the recent gesture names and relative intervals in `sc_touch/state` locally. The WASM simulator uses browser local storage.
+With idle reactions enabled, the robot can occasionally initiate a saved signal (20% per eligible idle opportunity, at least 15 minutes after boot or the last exchange). The invitation ends quietly if no one responds within 12 seconds. A conversation, MOD, Mini App, focus session, low battery indication or quiet hours takes priority. Outside registration and reply windows, ordinary taps never trigger a signal. The device stores the carry switch, recent gesture names and relative intervals in `sc_touch/state` locally. The WASM simulator uses browser local storage.
 
 For CoreS3 acceptance, verify each gesture, replay with and without audible cues, interrupt with conversation and a Mini App, power-cycle after a complete batch, and verify the two reset actions independently.
 

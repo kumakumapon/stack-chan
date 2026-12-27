@@ -17,6 +17,7 @@ import type {
   ShowBalloonOptions,
   StackchanContext,
 } from 'capabilities'
+import { carryState } from 'companion-carry'
 import { Emoticon, type EmoticonKey } from 'effects/emoticon'
 import type { Emotion, FaceEyeKey, FaceThemeKey } from 'face-state'
 import { isHandAnimationName } from 'hands'
@@ -81,10 +82,13 @@ export class StackchanRuntimeContext implements StackchanContext {
   constructor(params: RuntimeContextConstructorParam) {
     this.#ownedResources = new OwnedResources(params.closeHandlers)
     this.#paused = false
+    const carry = carryState(this)
     this.#motionController = new MotionController(params, {
+      headBlocked: () => carry.held,
       isPaused: () => this.#paused,
     })
     this.#uiRuntime = new StackchanRuntimeUI(params.ui, {
+      sleeping: () => carry.sleeping,
       getContext: () => this,
       getPose: () => this.#motionController.pose,
       getGazePoint: () => this.#motionController.gazePoint,
@@ -579,6 +583,7 @@ export class StackchanRuntimeContext implements StackchanContext {
     const context = this
     return createReactionRuntime({
       now: monotonicNow,
+      headBlocked: () => carryState(context).held,
       readEmotion: () => this.#uiRuntime.emotion,
       face: this.#faceCapability,
       ui: this.#uiCapability,

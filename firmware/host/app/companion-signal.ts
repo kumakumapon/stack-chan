@@ -24,6 +24,7 @@ export function installSignal(
   let watch: ReturnType<typeof Timer.set> | undefined
   let tone: { cancel(): void } | undefined
   let nod: { cancel(): boolean } | undefined
+  let nextRequest = 0
   let nextInvite = monotonicNow() + 900000
   const active = () => !!(recorder || game)
   const ready = () => available(!!tone) && !quiet()
@@ -52,7 +53,7 @@ export function installSignal(
     show(localize(key))
     const until = monotonicNow() + 2500
     watch = Timer.repeat(() => {
-      if (monotonicNow() >= until || !available(false, !!nod)) cancel()
+      if (monotonicNow() >= until || !available(false, !!nod || key === 'touch.more')) cancel()
     }, 100)
   }
   const progress = (key: string, count: number, beats: number) => show(localize(key) + ' ' + count + '/' + beats)
@@ -131,6 +132,13 @@ export function installSignal(
   return {
     active,
     cancel,
+    more() {
+      const now = monotonicNow()
+      if (active() || quiet() || now < nextRequest || !available(false, true)) return
+      nextRequest = now + 30000
+      notice('touch.more')
+      trace('[companion] more please\n')
+    },
     invite() {
       if (!memory.pattern.length || monotonicNow() < nextInvite || !ready() || Math.random() >= 0.2) return false
       prepare()
@@ -139,7 +147,7 @@ export function installSignal(
     },
     touch(event: { gesture: string; tap?: { durationMs: number; maxMovement: number } }) {
       if (!active()) {
-        if (balloon) cancel()
+        if (balloon && event.gesture === 'press') cancel()
         return false
       }
       if (!ready()) {

@@ -5,7 +5,7 @@ import type { ReactionName } from '../modules/reaction/reaction-types.js'
 import { CompanionInteraction } from './companion-interaction.js'
 import { TouchMemory } from './companion-memory.js'
 
-function harness(memory?: TouchMemory) {
+function harness(memory?: TouchMemory, more?: () => void) {
   let now = 0
   let available = true
   let intensity = 0.25
@@ -16,6 +16,7 @@ function harness(memory?: TouchMemory) {
   const timers = new Set<{ at: number; callback(): void }>()
   const interaction = new CompanionInteraction({
     memory,
+    more,
     now: () => now,
     available: () => available,
     intensity: () => intensity,
@@ -304,4 +305,30 @@ test('only accepted head gestures teach a favorite and the special response leav
   assert.equal(memory.favorite, 'tap')
   assert.equal(h.names().at(-2), 'love')
   assert.notEqual(h.names().at(-1), 'love')
+})
+
+test('a stroke waits for the hand to leave even after the reciprocal window closes', () => {
+  const h = harness()
+  h.send('press')
+  h.advance(100)
+  h.send('forwardSwipe')
+  h.advance(2200)
+  assert.deepEqual(h.names(), [])
+  h.send('release')
+  h.advance(100)
+  assert.deepEqual(h.names(), ['look-touch-right'])
+})
+
+test('a favorite stroke retains its direction and asks for more only on a special response', () => {
+  const memory = new TouchMemory({ get: () => null, set: () => {} })
+  let requests = 0
+  const h = harness(memory, () => requests++)
+  for (let i = 0; i < 5; i++) {
+    h.send('backwardSwipe')
+    h.advance(2000)
+    h.finish()
+    h.advance(9000)
+  }
+  assert.equal(requests, 1)
+  assert.deepEqual(h.names(), Array(5).fill('look-touch-left'))
 })

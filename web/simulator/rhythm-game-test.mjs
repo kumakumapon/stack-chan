@@ -112,6 +112,27 @@ try {
       await capture('signal')
       await page.clock.runFor(3000)
       console.log('[Companion] LCD enrollment, head rhythm and nod passed')
+
+      const input = async (name, ms) => {
+        await page.getByRole('button', { name, exact: true }).dispatchEvent('click')
+        await page.clock.runFor(ms)
+      }
+      const log = () => page.getByRole('log').innerText()
+      await input('前方スワイプ', 2400)
+      assert.match(await log(), /\[interaction\] look-touch-right/)
+      await capture('stroke')
+      await page.clock.runFor(2200)
+      await input('左に抱っこ', 1500)
+      assert.match(await log(), /\[carry\] lift/)
+      for (const side of ['右に抱っこ', '左に抱っこ', '右に抱っこ', '左に抱っこ']) await input(side, 800)
+      const sleepLog = await log()
+      assert.match(sleepLog, /\[carry\] sleep/)
+      assert.doesNotMatch(sleepLog.slice(sleepLog.lastIndexOf('[carry] lift')), /applyRotation|setTorque torque=1/)
+      await capture('sleep')
+      await input('直立', 2500)
+      assert.match(await log(), /\[carry\] land/)
+      await page.clock.runFor(2500)
+      console.log('[Companion] stroke, lift, rocking, sleep and landing passed')
     }
     await open()
     await capture('ready')

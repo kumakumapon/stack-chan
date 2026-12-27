@@ -89,6 +89,8 @@ export type ReactionRuntimeLightingDeps = {
 }
 
 export type ReactionRuntimeDeps = {
+  /** Keep the expression and audio timeline running while the robot is held. */
+  headBlocked?(): boolean
   /** Read the actual UI emotion, including changes made outside a reaction. */
   readEmotion?(): number
   face: ReactionRuntimeFaceDeps
@@ -229,9 +231,13 @@ export function createReactionStage(deps: ReactionRuntimeDeps): PerformanceStage
     setHead(target, durationMs, done) {
       headSequence += 1
       const sequence = headSequence
+      if (deps.headBlocked?.()) {
+        done(true)
+        return
+      }
       try {
         const move = () => {
-          if (sequence !== headSequence) {
+          if (sequence !== headSequence || deps.headBlocked?.()) {
             done(true)
             return
           }
@@ -264,6 +270,7 @@ export function createReactionStage(deps: ReactionRuntimeDeps): PerformanceStage
       }
     },
     releaseHead() {
+      if (!torqueHeld) return
       torqueHeld = false
       try {
         deps.motion.setTorque(false).catch((error) => {

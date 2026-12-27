@@ -40,6 +40,7 @@
       "../../app/compose",
       "../../app/motion-driver-factory",
       "../../app/companion-battery",
+      "../../app/companion-carry",
       "../../app/companion-idle",
       "../../app/companion-interaction",
       "../../app/companion-memory",

@@ -410,6 +410,15 @@ export function ImuCard({ controller }: { controller: SimulatorSurfaceController
             </Button>
           ))}
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" onClick={() => controller.setImuAccelerometer({ x: 0.4, y: 0.9165, z: 0 })}>
+            {t('左に抱っこ')}
+          </Button>
+          <Button variant="outline" onClick={() => controller.setImuAccelerometer({ x: -0.4, y: 0.9165, z: 0 })}>
+            {t('右に抱っこ')}
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">{t('左右にゆっくり揺らすと眠ります。直立で机に戻します。')}</p>
         <Button variant="outline" onClick={() => controller.shakeImu()}>
           {t('シェイク')}
         </Button>

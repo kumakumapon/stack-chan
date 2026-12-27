@@ -3,6 +3,7 @@ import { installCompanion } from 'app-default-behavior/companion'
 import { DogFace, ImageFace, SimpleFace } from 'behaviors/face'
 import type { CameraImageType } from 'camera'
 import { type CameraPreviewFrame, createCameraPreviewDialog, prepareCameraPreviewFrame } from 'camera-preview'
+import { carryState } from 'companion-carry'
 import { Emoticon, type EmoticonKey } from 'effects/emoticon'
 import { Emotion, EmotionNames } from 'face-state'
 import { type HandAnimationName, isHandAnimationName } from 'hands'
@@ -60,6 +61,7 @@ function errorMessage(error: unknown): string {
 
 export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreated']> = (robot, options) => {
   installCompanion(robot, options)
+  const carry = carryState(robot)
   const addDiagnostic: typeof robot.drawer.addDrawerButton = (button) =>
     robot.drawer.addDrawerButton({
       ...button,
@@ -77,6 +79,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
   let pettingPreviousEmotion: Emotion | undefined
   let pettingPreviousRotation: typeof robot.pose.body.rotation | undefined
   let pettingMotionActive = false
+  let pettingGeneration = 0
   let pettingHoldTimer: ReturnType<typeof Timer.set> | undefined
   let motionDetectRestoreTimer: ReturnType<typeof Timer.set> | undefined
   let motionDetectPreviousEmotion: Emotion | undefined
@@ -135,6 +138,29 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
       target.ui.addEffect(emoticonEffect)
     }
   }
+  const cancelPetting = () => {
+    pettingGeneration++
+    if (pettingRestoreTimer || pettingHoldTimer || pettingMotionActive) {
+      if (pettingRestoreTimer) Timer.clear(pettingRestoreTimer)
+      if (pettingHoldTimer) Timer.clear(pettingHoldTimer)
+      pettingRestoreTimer = pettingHoldTimer = undefined
+      pettingPreviousRotation = undefined
+      pettingPreviousEmotion = undefined
+      void robot
+        .setTorque(false)
+        .catch((error) => trace(`[TouchPanel] canceled petting torque release error ${errorMessage(error)}\n`))
+    }
+  }
+  carry.onLift = () => {
+    robot.lookAway()
+    const previous = pettingPreviousEmotion ?? motionDetectPreviousEmotion
+    cancelPetting()
+    if (motionDetectRestoreTimer) Timer.clear(motionDetectRestoreTimer)
+    motionDetectRestoreTimer = undefined
+    motionDetectPreviousEmotion = undefined
+    if (previous !== undefined && !robot.reaction.status().active && !robot.performance.status().active)
+      setEmotionWithEffect(robot, previous)
+  }
   const poseForRotation = (rotation: typeof robot.pose.body.rotation) => ({
     position: { ...robot.pose.body.position },
     rotation,
@@ -156,17 +182,24 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
     leftRight: (direction: number) => typeof robot.pose.body.rotation,
     firstDirection: number,
   ) => {
+    const generation = pettingGeneration
+    const interrupted = () => generation !== pettingGeneration || carry.held
     try {
       await robot.setTorque(true)
+      if (interrupted()) return
       // Multiple visible steps make this read as head shaking, not a single pose change.
       await robot.setPose(poseForRotation(leftRight(firstDirection)), TOUCH_PANEL_PET_MOTION_STEP_SEC)
       await wait(TOUCH_PANEL_PET_MOTION_STEP_MS)
+      if (interrupted()) return
       await robot.setPose(poseForRotation(leftRight(-firstDirection)), TOUCH_PANEL_PET_MOTION_STEP_SEC)
       await wait(TOUCH_PANEL_PET_MOTION_STEP_MS)
+      if (interrupted()) return
       await robot.setPose(poseForRotation(leftRight(firstDirection * 0.55)), TOUCH_PANEL_PET_MOTION_STEP_SEC)
       await wait(TOUCH_PANEL_PET_MOTION_STEP_MS)
+      if (interrupted()) return
       // Keep the happy reaction looking upward until the restore timer returns to the original pose.
       await robot.setPose(poseForRotation(upRotation), TOUCH_PANEL_PET_MOTION_STEP_SEC)
+      if (interrupted()) return
       pettingHoldTimer = Timer.set(() => {
         pettingHoldTimer = undefined
         void runPettingHoldMotion(upRotation)
@@ -245,23 +278,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
     callback: (target, value) => {
       const nextEmotion = Number(value) as Emotion
       if (!emotions.includes(nextEmotion) && nextEmotion !== Emotion.NEUTRAL) return
-      let canceledPettingMotion = false
-      if (pettingRestoreTimer) {
-        Timer.clear(pettingRestoreTimer)
-        pettingRestoreTimer = undefined
-        pettingPreviousEmotion = undefined
-        canceledPettingMotion = true
-      }
-      if (pettingHoldTimer) {
-        Timer.clear(pettingHoldTimer)
-        pettingHoldTimer = undefined
-        canceledPettingMotion = true
-      }
-      if (canceledPettingMotion) {
-        void target
-          .setTorque(false)
-          .catch((error) => trace(`[TouchPanel] canceled petting torque release error ${errorMessage(error)}\n`))
-      }
+      cancelPetting()
       setEmotionWithEffect(target, nextEmotion)
     },
   })
@@ -408,6 +425,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
    */
   let isFollowing = false
   const toggleLookAround = async () => {
+    if (carry.held) return
     const nextFollowing = !isFollowing
     try {
       await robot.setTorque(nextFollowing)
@@ -423,7 +441,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
     }
   }
   const targetLoop = () => {
-    if (!isFollowing) {
+    if (carry.held || !isFollowing) {
       robot.lookAway()
       return
     }
@@ -447,7 +465,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
    */
   let isMoving = false
   const runServoTest = async () => {
-    if (isMoving) return
+    if (isMoving || carry.held) return
     isMoving = true
     let failed = false
     const rotations = [LEFT, RIGHT, DOWN, UP, FORWARD]
@@ -458,6 +476,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
       robot.showBalloon('moving...')
       await robot.setTorque(true)
       for (const rotation of rotations) {
+        if (carry.held) break
         await robot.setPose(poseForRotation(rotation))
         await wait(1000)
       }
@@ -680,7 +699,7 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
     robot.touchPanel.subscribe((event) => {
       const type = event.gesture
       trace(`[TouchPanel] gesture: ${type}\n`)
-      if (interactionController?.onCompanionSignal?.()) {
+      if (carry.held || interactionController?.onCompanionSignal?.()) {
         lastForwardSwipeTicks = lastBackwardSwipeTicks = undefined
         return
       }

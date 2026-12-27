@@ -114,6 +114,14 @@ describe('SimulatorSurface device profile controls', () => {
     await user.click(screen.getByRole('button', { name: '前に転倒' }))
     expect(controller.setImuOrientation).toHaveBeenCalledWith('fallenForward')
 
+    await user.click(screen.getByRole('button', { name: '左に抱っこ' }))
+    await user.click(screen.getByRole('button', { name: '右に抱っこ' }))
+    const [[left], [right]] = vi.mocked(controller.setImuAccelerometer).mock.calls
+    expect(left.x).toBeGreaterThan(0)
+    expect(right.x).toBe(-left.x)
+    expect(Math.hypot(left.x, left.y, left.z)).toBeCloseTo(1)
+    expect(right.y).toBe(left.y)
+
     await user.click(screen.getByRole('button', { name: 'シェイク' }))
     expect(controller.shakeImu).toHaveBeenCalledOnce()
   })
