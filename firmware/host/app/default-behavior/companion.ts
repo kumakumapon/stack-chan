@@ -192,7 +192,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     interaction?.cancel()
     wake()
     robot.ui.closeDrawer()
-    controller?.launchMiniApp?.(id)
+    if (controller?.launchMiniApp?.(id)) memory.learn('curious', monotonicNow())
   }
   robot.drawer.addDrawerButton({
     key: 'companion-janken',
@@ -387,12 +387,15 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
         robot.drawer.setDrawerButtonState('companion-carry', memory.carry)
       },
     })
+    // Count each carry once. Rocking to sleep takes precedence over a plain cuddle.
+    let pendingCuddle = false
     imu.onSample = (sample) => {
       if (closed || !memory.carry) return
       const change = carry.update(sample.accelerometer, monotonicNow())
       if (cuddle && (change || !isFree(true) || !canInteract())) stopCuddle()
       if (cuddle && !robot.reaction.status().active) cuddle = undefined
       if (change === 'lift') {
+        pendingCuddle = false
         // Lock precedes cancellation so restoring a previous gesture cannot move the neck.
         signal.cancel()
         interaction?.cancel()
@@ -404,7 +407,14 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       if (!change || (change === 'sleep' && !carry.sleeping)) return
       lastAction = Date.now()
       trace(`[carry] ${change}\n`)
-      if (!ready || timeContext()?.quiet) return
+      if (!ready) return
+      if (change === 'lift') pendingCuddle = true
+      if (change === 'sleep') {
+        pendingCuddle = false
+        memory.learn('calm', monotonicNow())
+      }
+      if (change === 'land' && pendingCuddle) memory.learn('sweet', monotonicNow())
+      if (timeContext()?.quiet) return
       if (change === 'lift') respond('head-cuddle')
       if (change === 'land') respond('happy-sparkle')
     }
@@ -447,7 +457,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
           const fresh = candidates.filter((name) => name !== lastIdle)
           // Quiet hours keep only the calmest reaction; low battery already narrows the candidates.
           const names = quiet ? (['sleepy-yawn'] as const) : fresh.length > 0 ? fresh : candidates
-          const name = names[Math.floor(Math.random() * names.length)]
+          const name = memory.choose(names, monotonicNow(), Math.random())
           lastIdle = name
           lastAction = Date.now()
           robot.reaction.play(name, { intensity: quiet ? 0.1 : 0.2 })

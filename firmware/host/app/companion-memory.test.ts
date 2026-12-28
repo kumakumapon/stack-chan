@@ -106,3 +106,88 @@ test('the carry switch survives restarts and is independent of learned touches a
   assert(restored.setCarry(true))
   assert(new TouchMemory(state).carry)
 })
+
+test('personality samples slowly, resolves ties and adapts as the last 24 samples change', () => {
+  const state = storage()
+  const memory = new TouchMemory(state)
+  for (let i = 0; i < 6; i++) memory.record('stroke', i * 10000)
+  assert.equal(memory.personality, 'balanced')
+  memory.record('hold', 60000)
+  assert.equal(memory.personality, 'sweet')
+  assert.equal(memory.mood(239999), 'sweet')
+  assert.equal(memory.mood(240000), 'balanced')
+  for (let i = 3; i < 6; i++) memory.record('tap', i * 30000)
+  assert.equal(memory.personality, 'balanced')
+  assert.equal(memory.mood(150000), 'active')
+  for (let i = 6; i < 30; i++) memory.learn('curious', i * 30000)
+  memory.flush()
+  const restored = new TouchMemory(state)
+  assert.equal(restored.personality, 'curious')
+  assert.equal(restored.mood(0), 'balanced')
+  assert.equal(JSON.parse(state.get() ?? '{}').samples.length, 24)
+  assert((state.get() ?? '').length <= 512)
+})
+
+test('rocking to sleep just after petting counts without rewarding repeated strokes', () => {
+  const memory = new TouchMemory(storage())
+  for (let i = 0; i < 3; i++) {
+    memory.learn('sweet', i * 30000)
+    memory.learn('sweet', i * 30000 + 1000)
+    memory.learn('calm', i * 30000 + 5000)
+  }
+  assert.equal(memory.personality, 'balanced')
+  assert.equal(memory.mood(66000), 'calm')
+})
+
+test('fixed personality pauses growth, reset preserves signal, favorite and carry preference', () => {
+  const state = storage()
+  const memory = new TouchMemory(state)
+  for (let i = 0; i < 3; i++) memory.record('pet', i * 30000)
+  assert(memory.teach([400, 500]))
+  assert(memory.setCarry(false))
+  assert(memory.configure('calm'))
+  for (let i = 3; i < 8; i++) memory.learn('active', i * 30000)
+  assert.equal(memory.mood(210000), 'active')
+  assert.equal(memory.personality, 'calm')
+  const restored = new TouchMemory(state)
+  assert.equal(restored.personality, 'calm')
+  assert(restored.configure('auto'))
+  assert.equal(restored.personality, 'sweet')
+  restored.learn('calm', 0)
+  assert(restored.configure('forget'))
+  assert.equal(restored.mood(1), 'balanced')
+  const reset = new TouchMemory(state)
+  assert.equal(reset.personality, 'balanced')
+  assert.equal(reset.favorite, 'pet')
+  assert.deepEqual(reset.pattern, [400, 500])
+  assert.equal(reset.carry, false)
+})
+
+test('idle weighting respects the allowed list and temporary mood fades independently', () => {
+  const memory = new TouchMemory(storage())
+  const names = ['wink', 'doze'] as const
+  assert.equal(memory.choose(names, 0, 0.6), 'doze')
+  assert(memory.configure('active'))
+  assert.equal(memory.choose(names, 0, 0.6), 'wink')
+  memory.learn('calm', 10)
+  assert.equal(memory.choose(names, 10, 0.6), 'doze')
+  assert.equal(memory.choose(names, 180010, 0.6), 'wink')
+  assert.equal(memory.choose(['sleepy-yawn'], 20, 0), 'sleepy-yawn')
+  assert.equal(memory.choose(['sleepy-yawn'], 20, 0.999), 'sleepy-yawn')
+})
+
+test('invalid personality data and write errors leave existing memory usable', () => {
+  const memory = new TouchMemory({
+    get: () => JSON.stringify({ history: ['tap', 'tap', 'tap'], samples: ['bad', 'bad', 'bad'], mode: 'bad' }),
+    set() {
+      throw new Error('full')
+    },
+  })
+  assert.equal(memory.favorite, 'tap')
+  assert.equal(memory.personality, 'balanced')
+  for (let i = 0; i < 3; i++) memory.learn('calm', i * 30000)
+  assert(!memory.configure('active'))
+  assert(!memory.configure('forget'))
+  assert.equal(memory.personality, 'calm')
+  assert.equal(memory.mood(60000), 'calm')
+})

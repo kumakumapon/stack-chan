@@ -24,9 +24,24 @@ After a one-way stroke, release the panel and allow time for the return-stroke w
 
 In **遊ぶ → ふたりの合図** choose **3拍を教える**, **4拍を教える** or **5拍を教える** and tap the head that many times. Use short taps spaced 250–1600 ms apart. Wait for the replay and **きみの番だよ**, then repeat the rhythm for a nod. **合図で遊ぶ** replays it. Teaching a complete new rhythm replaces the previous one. **合図を消す** forgets only the signal. Registration and replies do not teach the favorite or grant Virtual Pet or rhythm game rewards.
 
-With idle reactions enabled, the robot can occasionally initiate a saved signal (20% per eligible idle opportunity, at least 15 minutes after boot or the last exchange). The invitation ends quietly if no one responds within 12 seconds. A conversation, MOD, Mini App, focus session, low battery indication or quiet hours takes priority. Outside registration and reply windows, ordinary taps never trigger a signal. The device stores the carry switch, recent gesture names and relative intervals in `sc_touch/state` locally. The WASM simulator uses browser local storage.
+With idle reactions enabled, the robot can occasionally initiate a saved signal (20% per eligible idle opportunity, at least 15 minutes after boot or the last exchange). The invitation ends quietly if no one responds within 12 seconds. A conversation, MOD, Mini App, focus session, low battery indication or quiet hours takes priority. Outside registration and reply windows, ordinary taps never trigger a signal. The device stores the carry switch, recent gesture names, personality samples, mode and relative intervals in `sc_touch/state` locally. The WASM simulator uses browser local storage.
 
 For CoreS3 acceptance, verify each gesture, replay with and without audible cues, interrupt with conversation and a Mini App, power-cycle after a complete batch, and verify the two reset actions independently.
+
+## Personality and mood
+
+Open **遊ぶ → 性格と機嫌 → 今の様子** to see personality and current mood. Automatic learning starts balanced. A unique leader with at least three observations in the last 24 becomes the personality. At most one observation counts every 30 seconds per personality. The latest accepted interaction also sets a temporary mood for three minutes, even when learning is paused. Mood returns to neutral after a restart.
+
+| Personality | Interaction | Mood | More likely idle reactions |
+| --- | --- | --- | --- |
+| 甘えん坊 (Cuddly) | Hold, stroke, rub or finish a cuddle without rocking to sleep | Happy | Shy, relieved, listening |
+| 元気 (Lively) | Tap, multiple taps or match our signal | Playful | Nod, wink, stretch |
+| のんびり (Easygoing) | Rock to sleep | Sleepy | Doze, yawn, relieved |
+| 好奇心旺盛 (Curious) | Launch rock-paper-scissors or fortune from Companion | Intrigued | Look around, curious, thinking |
+
+Pick a personality to pause learning and keep the existing history. **自動で育つ** resumes learning. **性格をリセット** clears personality and mood, resumes learning and preserves favorite touch, our signal and the carry switch. Personality shares the local gesture save batch. Virtual Pet rewards and conversation prompts are independent.
+
+Each eligible idle reaction starts with weight 1. Personality adds 2 and mood adds 3 to matching reactions. Timing and intensity stay unchanged. Quiet hours and low battery still allow only yawning. On CoreS3, check the status after each interaction, after a restart and after three minutes of rest. Check that idle movements stop during carry, conversation and Mini Apps.
 
 ## Setup
 

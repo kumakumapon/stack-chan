@@ -519,6 +519,7 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
   const remote = { state: 'standby', activationState: 'inactive', subscribe: () => () => undefined }
   const effects = new Set<unknown>()
   let select: ((target: unknown, value: string) => void) | undefined
+  let personality: typeof select
   const robot = {
     ui: {
       application: { behavior: controller },
@@ -555,6 +556,7 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
     drawer: {
       addDrawerButton(button: { key: string; callback: typeof select }) {
         if (button.key === 'companion-signal') select = button.callback
+        if (button.key === 'companion-personality') personality = button.callback
       },
     },
     lifecycle: {
@@ -639,6 +641,13 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
     assert.equal(active, null, 'conversation interrupts the nod')
     assert.equal(effects.size, 0)
     remote.activationState = 'inactive'
+    personality?.(robot, 'calm')
+    personality?.(robot, 'status')
+    assert.equal((Array.from(effects)[0] as { text: string }).text, 'personality.calm / mood.active')
+    personality?.(robot, 'forget')
+    assert.equal((Array.from(effects)[0] as { text: string }).text, 'personality.balanced / mood.balanced')
+    advance(2600)
+    assert.equal(effects.size, 0)
     select?.(robot, '4')
     assert.equal(effects.size, 1)
     close?.()
@@ -713,7 +722,7 @@ test('the janken and fortune drawer entries open the play pack games, or keep th
 
 test('carry mode is optional, yields to conversation and releases the sensor hook on close', async () => {
   const { default: Time } = await import('../modules/testing/fakes/time.js')
-  const { resetPreference } = await import('../modules/testing/fakes/preference.js')
+  const { default: Preference, resetPreference } = await import('../modules/testing/fakes/preference.js')
   const originalTrace = globalThis.trace
   const played: string[] = []
   let toggle: (() => void) | undefined
@@ -789,6 +798,8 @@ test('carry mode is optional, yields to conversation and releases the sensor hoo
     assert(!carryState(robot).held)
     close?.()
     assert.equal(imu.onSample, undefined)
+    const saved = JSON.parse(String(Preference.get('sc_touch', 'state')))
+    assert.deepEqual(saved.samples, ['calm'])
   } finally {
     globalThis.trace = originalTrace
     resetPreference()

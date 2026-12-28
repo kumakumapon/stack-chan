@@ -48,9 +48,9 @@ export function installSignal(
       robot.ui.addEffect(balloon)
     }
   }
-  const notice = (key: string) => {
+  const notice = (key: string, text = localize(key)) => {
     cancel()
-    show(localize(key))
+    show(text)
     const until = monotonicNow() + 2500
     watch = Timer.repeat(() => {
       if (monotonicNow() >= until || !available(false, !!nod || key === 'touch.more')) cancel()
@@ -90,6 +90,7 @@ export function installSignal(
       if (phase === 'showing') progress(saved ? 'signal.saved' : 'signal.show', cue, beats)
       else if (phase === 'input') progress('signal.reply', matched, beats)
       else if (phase === 'complete') {
+        memory.learn('active', monotonicNow())
         notice('signal.match')
         const result = robot.reaction.playOwned?.('yes', { intensity: 0.3 })
         if (result?.ok) nod = result
@@ -100,7 +101,7 @@ export function installSignal(
     })
     game.start()
   }
-  const select = (_target: StackchanContext, value?: string) => {
+  const select = (name: string, value?: string) => {
     cancel()
     robot.ui.closeDrawer()
     prepare()
@@ -109,6 +110,12 @@ export function installSignal(
     if (value === 'reset' || value === 'clear') {
       const ok = value === 'reset' ? memory.reset() : memory.teach([])
       return notice(ok ? 'signal.reset' : 'signal.error')
+    }
+    if (name === 'personality' && value) {
+      if (value !== 'status' && !memory.configure(value)) return notice('signal.error')
+      const personality = localize('personality.' + memory.personality)
+      const mood = localize('mood.' + memory.mood(monotonicNow()))
+      return notice('personality.title', `${personality} / ${mood}`)
     }
     if (quiet()) return notice('signal.rest')
     if (value === 'play') return play()
@@ -120,6 +127,7 @@ export function installSignal(
   for (const [name, actions] of [
     ['signal', ['play', '3', '4', '5', 'clear']],
     ['touch', ['check', 'reset']],
+    ['personality', ['status', 'auto', 'sweet', 'active', 'calm', 'curious', 'forget']],
   ] as const)
     robot.drawer.addDrawerButton({
       key: 'companion-' + name,
@@ -127,7 +135,7 @@ export function installSignal(
       label: localize(name + '.title'),
       kind: 'choice',
       options: actions.map((value) => ({ value, label: localize(name + '.' + value) })),
-      callback: select,
+      callback: (_target, value) => select(name, value),
     })
   return {
     active,

@@ -2,4 +2,4 @@
 "stack-chan": minor
 ---
 
-Reduce XS key usage in Japanese speech conversion tables on CoreS3.
+Let Companion learn a personality from everyday interactions and vary idle reactions with temporary mood. Add status, fixed personalities and independent reset controls. Reduce XS key usage in Japanese speech conversion tables.
