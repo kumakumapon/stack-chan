@@ -89,6 +89,9 @@ test('whitelist sweep clears unlisted symbols while keeping surrounding words an
 })
 test('converts half-width katakana to full-width, composing dakuten and handakuten', () => {
   assert.equal(prepareStackchanVoiceText('ｺﾝﾋﾟｭｰﾀ'), 'コンピュータ')
+  assert.equal(prepareStackchanVoiceText('ｳﾞｶﾞｷﾞｸﾞｹﾞｺﾞｻﾞｼﾞｽﾞｾﾞｿﾞ'), 'ヴガギグゲゴザジズゼゾ')
+  assert.equal(prepareStackchanVoiceText('ﾀﾞﾁﾞﾂﾞﾃﾞﾄﾞﾊﾞﾋﾞﾌﾞﾍﾞﾎﾞ'), 'ダヂヅデドバビブベボ')
+  assert.equal(prepareStackchanVoiceText('ﾊﾟﾋﾟﾌﾟﾍﾟﾎﾟ'), 'パピプペポ')
   assert.equal(prepareStackchanVoiceText('ｶﾞｯｺｳ'), 'ガッコウ')
   assert.equal(prepareStackchanVoiceText('ﾊﾟﾝ'), 'パン')
   assert.equal(prepareStackchanVoiceText('ｺｰﾋｰが好き'), 'コーヒーが好き')
