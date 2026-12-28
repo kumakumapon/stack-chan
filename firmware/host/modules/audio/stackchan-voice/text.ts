@@ -85,7 +85,7 @@ export const { prepareStackchanVoiceText, stripStackchanVoiceSymbols } = (() => 
   ]
 
   function tsuReading(value: number, integer: string): string {
-    return value >= 1 && value <= 10 ? tsuWords[value] : integerReading(integer) + 'つ'
+    return value >= 1 && value <= 10 ? tsuWords[value] : `${integerReading(integer)}つ`
   }
 
   function ninReading(value: number, integer: string): string {
@@ -96,12 +96,12 @@ export const { prepareStackchanVoiceText, stripStackchanVoiceSymbols } = (() => 
 
   function funReading(value: number, integer: string): string {
     const last = value % 10
-    if (last === 1) return replaceTrailing(integerReading(integer), 'いち', 'いっ') + 'ぷん'
-    if (last === 3 || last === 4) return integerReading(integer) + 'ぷん'
-    if (last === 6) return replaceTrailing(integerReading(integer), 'ろく', 'ろっ') + 'ぷん'
-    if (last === 8) return replaceTrailing(integerReading(integer), 'はち', 'はっ') + 'ぷん'
-    if (last === 0 && value >= 10) return replaceTrailing(integerReading(integer), 'じゅう', 'じゅっ') + 'ぷん'
-    return integerReading(integer) + 'ふん'
+    if (last === 1) return `${replaceTrailing(integerReading(integer), 'いち', 'いっ')}ぷん`
+    if (last === 3 || last === 4) return `${integerReading(integer)}ぷん`
+    if (last === 6) return `${replaceTrailing(integerReading(integer), 'ろく', 'ろっ')}ぷん`
+    if (last === 8) return `${replaceTrailing(integerReading(integer), 'はち', 'はっ')}ぷん`
+    if (last === 0 && value >= 10) return `${replaceTrailing(integerReading(integer), 'じゅう', 'じゅっ')}ぷん`
+    return `${integerReading(integer)}ふん`
   }
 
   type CounterRule = {
@@ -288,7 +288,7 @@ export const { prepareStackchanVoiceText, stripStackchanVoiceSymbols } = (() => 
         if (fraction === undefined) {
           if (suffix === '日' && value >= 1 && value <= 31) {
             if (value === 1 && normalized[offset + _match.length] === '間') return 'いちにち'
-            return days[value] ?? integerReading(integer) + 'にち'
+            return days[value] ?? `${integerReading(integer)}にち`
           }
           if (suffix === '時間') {
             return (value === 4 ? 'よ' : integerReading(integer)) + 'じかん'
@@ -303,12 +303,12 @@ export const { prepareStackchanVoiceText, stripStackchanVoiceSymbols } = (() => 
           if (suffix === '人') return ninReading(value, integer)
           if (suffix === '分') {
             // 3分の1 (a fraction) reads as さんぶんのいち, not the counter さんぷん.
-            if (normalized[offset + _match.length] === 'の') return integerReading(integer) + 'ぶん'
+            if (normalized[offset + _match.length] === 'の') return `${integerReading(integer)}ぶん`
             return funReading(value, integer)
           }
           if (suffix && suffix in counterRules) return counterReading(value, integer, counterRules[suffix])
-          if (suffix === '枚') return integerReading(integer) + 'まい'
-          if (suffix === '秒') return integerReading(integer) + 'びょう'
+          if (suffix === '枚') return `${integerReading(integer)}まい`
+          if (suffix === '秒') return `${integerReading(integer)}びょう`
         }
         return (
           integerReading(integer) +

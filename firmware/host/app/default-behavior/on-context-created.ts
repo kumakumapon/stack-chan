@@ -14,6 +14,12 @@ import type { Content as PiuContent } from 'piu/MC'
 import { randomBetween, wait } from 'stackchan-util'
 import Timer from 'timer'
 
+// Capture at the GC0308's native QQVGA size. The preview renderer scales this
+// to 200x120; requesting 200 pixels wide selects the larger 240x176 mode and
+// increases both the contiguous DMA requirement and frame overflow pressure.
+const CAMERA_PREVIEW_CAPTURE_WIDTH = 160
+const CAMERA_PREVIEW_CAPTURE_HEIGHT = 120
+
 function errorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'message' in error) {
     return String((error as { message: unknown }).message)
@@ -46,11 +52,6 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
   const RECORD_PLAYBACK_DURATION_MS = 2000
   const CAMERA_PREVIEW_DURATION_MS = 5000
   const CAMERA_PREVIEW_STOP_DELAY_MS = 120
-  // Capture at the GC0308's native QQVGA size. The preview renderer scales this
-  // to 200x120; requesting 200 pixels wide selects the larger 240x176 mode and
-  // increases both the contiguous DMA requirement and frame overflow pressure.
-  const CAMERA_PREVIEW_CAPTURE_WIDTH = 160
-  const CAMERA_PREVIEW_CAPTURE_HEIGHT = 120
   const CAMERA_PREVIEW_CAPTURE_IMAGE_TYPE: CameraImageType =
     (config as { format?: string }).format === 'RGB565BE' ? 'rgb565be' : 'rgb565le'
   const TOUCH_PANEL_PETTING_WINDOW_MS = 1500
