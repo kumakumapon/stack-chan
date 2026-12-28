@@ -58,12 +58,15 @@ function replaceTrailing(reading: string, from: string, to: string): string {
   return reading.endsWith(from) ? reading.slice(0, -from.length) + to : reading
 }
 
-const semiVoicedRow: Record<string, string> = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' }
+// Keep kana in strings so XS does not intern every character as a property key.
+function substitute(ch: string, from: string, to: string): string | undefined {
+  const index = from.indexOf(ch)
+  return index < 0 ? undefined : to[index]
+}
 
 /** Applies は-row -> ぱ-row semi-voicing that follows a small つ (っ) onbin, and leaves other rows untouched. */
 function onbinBase(base: string): string {
-  const first = base[0]
-  const voiced = semiVoicedRow[first]
+  const voiced = substitute(base[0], 'はひふへほ', 'ぱぴぷぺぽ')
   return voiced ? voiced + base.slice(1) : base
 }
 
@@ -111,17 +114,17 @@ type CounterRule = {
   exact?: Record<number, string>
 }
 
-const counterRules: Record<string, CounterRule> = {
-  本: { base: 'ほん', onbin: [1, 6, 8], voiced3: 'ぼん' },
-  匹: { base: 'ひき', onbin: [1, 6, 8], voiced3: 'びき' },
-  杯: { base: 'はい', onbin: [1, 6, 8], voiced3: 'ばい' },
-  回: { base: 'かい', onbin: [1, 6, 8] },
-  階: { base: 'かい', onbin: [1, 6, 8], voiced3: 'がい' },
-  個: { base: 'こ', onbin: [1, 6, 8] },
-  冊: { base: 'さつ', onbin: [1, 8] },
-  歳: { base: 'さい', onbin: [1, 8], exact: { 20: 'はたち' } },
-  才: { base: 'さい', onbin: [1, 8], exact: { 20: 'はたち' } },
-}
+const counterRules: [string, CounterRule][] = [
+  ['本', { base: 'ほん', onbin: [1, 6, 8], voiced3: 'ぼん' }],
+  ['匹', { base: 'ひき', onbin: [1, 6, 8], voiced3: 'びき' }],
+  ['杯', { base: 'はい', onbin: [1, 6, 8], voiced3: 'ばい' }],
+  ['回', { base: 'かい', onbin: [1, 6, 8] }],
+  ['階', { base: 'かい', onbin: [1, 6, 8], voiced3: 'がい' }],
+  ['個', { base: 'こ', onbin: [1, 6, 8] }],
+  ['冊', { base: 'さつ', onbin: [1, 8] }],
+  ['歳', { base: 'さい', onbin: [1, 8], exact: { 20: 'はたち' } }],
+  ['才', { base: 'さい', onbin: [1, 8], exact: { 20: 'はたち' } }],
+]
 
 function counterReading(value: number, integer: string, rule: CounterRule): string {
   if (rule.exact && value in rule.exact) return rule.exact[value]
@@ -201,33 +204,6 @@ const halfWidthKana = '｡｢｣､･ｦｧｨｩｪｫｬｭｮｯｰｱｲｳ
 const fullWidthKana =
   '。「」、・ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン'
 
-// Half-width kana that gain a voiced (゛ / dakuten) or semi-voiced (゜ / handakuten) full-width form when
-// followed by ﾞ (U+FF9E) or ﾟ (U+FF9F).
-const voicedHalfWidthKana: Record<string, string> = {
-  ｳ: 'ヴ',
-  ｶ: 'ガ',
-  ｷ: 'ギ',
-  ｸ: 'グ',
-  ｹ: 'ゲ',
-  ｺ: 'ゴ',
-  ｻ: 'ザ',
-  ｼ: 'ジ',
-  ｽ: 'ズ',
-  ｾ: 'ゼ',
-  ｿ: 'ゾ',
-  ﾀ: 'ダ',
-  ﾁ: 'ヂ',
-  ﾂ: 'ヅ',
-  ﾃ: 'デ',
-  ﾄ: 'ド',
-  ﾊ: 'バ',
-  ﾋ: 'ビ',
-  ﾌ: 'ブ',
-  ﾍ: 'ベ',
-  ﾎ: 'ボ',
-}
-const semiVoicedHalfWidthKana: Record<string, string> = { ﾊ: 'パ', ﾋ: 'ピ', ﾌ: 'プ', ﾍ: 'ペ', ﾎ: 'ポ' }
-
 /** Converts half-width katakana (and its ｡｢｣､･ punctuation companions) to full-width, composing a
  * trailing ﾞ/ﾟ into dakuten/handakuten where the base kana supports it (ｶﾞ -> ガ, ﾊﾟ -> パ). When the
  * combination cannot be composed (e.g. ｱﾞ, which has no voiced form), the base character is kept on its
@@ -245,11 +221,14 @@ function toFullWidthKana(text: string): string {
       continue
     }
     const next = text[i + 1]
-    if (next === 'ﾞ' && voicedHalfWidthKana[ch]) {
-      result += voicedHalfWidthKana[ch]
-      i++
-    } else if (next === 'ﾟ' && semiVoicedHalfWidthKana[ch]) {
-      result += semiVoicedHalfWidthKana[ch]
+    const composed =
+      next === 'ﾞ'
+        ? substitute(ch, 'ｳｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾊﾋﾌﾍﾎ', 'ヴガギグゲゴザジズゼゾダヂヅデドバビブベボ')
+        : next === 'ﾟ'
+          ? substitute(ch, 'ﾊﾋﾌﾍﾎ', 'パピプペポ')
+          : undefined
+    if (composed) {
+      result += composed
       i++
     } else {
       result += fullWidthKana[index]
@@ -303,7 +282,10 @@ export function prepareStackchanVoiceText(text: string): string {
           if (normalized[offset + _match.length] === 'の') return integerReading(integer) + 'ぶん'
           return funReading(value, integer)
         }
-        if (suffix && suffix in counterRules) return counterReading(value, integer, counterRules[suffix])
+        if (suffix) {
+          const match = counterRules.find(([unit]) => unit === suffix)
+          if (match) return counterReading(value, integer, match[1])
+        }
         if (suffix === '枚') return integerReading(integer) + 'まい'
         if (suffix === '秒') return integerReading(integer) + 'びょう'
       }
