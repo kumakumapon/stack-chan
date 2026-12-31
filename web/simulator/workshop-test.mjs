@@ -90,7 +90,17 @@ try {
     { at: 3000, motion: 'nod' },
   ])
   await tap(140, 157)
+  await page.clock.runFor(650)
+  assert(
+    (await page.getByRole('status').allTextContents()).some((text) => text.includes('パフォーマンス=studio')),
+    'LCD preview uses the Studio player'
+  )
   await open('workshop')
+  await page.clock.runFor(650)
+  assert(
+    (await page.getByRole('status').allTextContents()).some((text) => text.includes('パフォーマンス=なし')),
+    'face tap stops LCD preview'
+  )
   await tap(140, 58)
   const initial = await image()
   await tap(140, 154)

@@ -477,7 +477,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
         lastIdle = name
         lastAction = Date.now()
         const result = robot.reaction.play(name, { intensity: quiet ? 0.1 : 0.2 })
-        logIdle(`[idle] selected=${name} result=${result?.ok ? 'ok' : result?.error}\n`)
+        logIdle(`[idle] selected=${name} result=${result && 'error' in result ? result.error : 'ok'}\n`)
       }
       if (!closed) schedule()
     }, delay)
