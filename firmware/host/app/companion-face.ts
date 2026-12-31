@@ -1,7 +1,7 @@
 import type { RobotCamera } from '../modules/camera/camera.js'
 
 export type FaceDetector = {
-  locate(pixels: ArrayBuffer, work: Uint32Array, bigEndian: boolean): number
+  locate(pixels: ArrayBuffer, work: ArrayBuffer, bigEndian: boolean): number
 }
 
 type Controls = {
@@ -25,7 +25,8 @@ function step(angle: number, offset: number, limit: number) {
 /** One explicitly started session. No images, names or history survive it. */
 export class FaceFollow {
   readonly #controls: Controls
-  readonly #work = new Uint32Array(97 * 73)
+  // xsmcGetBufferWritable accepts raw buffers or byte views, not Uint32Array.
+  readonly #work = new ArrayBuffer(97 * 73 * 4)
   #yaw = 0
   #pitch = 0
   #x = 0
