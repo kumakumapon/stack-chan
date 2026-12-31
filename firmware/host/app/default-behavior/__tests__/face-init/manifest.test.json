@@ -28,6 +28,7 @@
     "companion-interaction": "../../../companion-interaction",
     "companion-memory": "../../../companion-memory",
     "companion-signal": "../../../companion-signal",
+    "companion-sound": "../../../companion-sound",
     "monotonic-clock": "../../../monotonic-clock",
     "memory-game": "../../../memory-game",
     "preference": "../../../../modules/testing/fakes/preference",

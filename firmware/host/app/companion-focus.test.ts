@@ -15,6 +15,7 @@ writeAliasPackage(hostRoot, 'companion-idle', resolve(appRoot, 'companion-idle.j
 writeAliasPackage(hostRoot, 'companion-interaction', resolve(appRoot, 'companion-interaction.js'))
 writeAliasPackage(hostRoot, 'companion-memory', resolve(appRoot, 'companion-memory.js'))
 writeAliasPackage(hostRoot, 'companion-signal', resolve(hostRoot, 'app/companion-signal.ts'))
+writeAliasPackage(hostRoot, 'companion-sound', resolve(hostRoot, 'app/companion-sound.ts'))
 writeAliasPackage(hostRoot, 'memory-game', resolve(appRoot, 'memory-game.js'))
 writeAliasPackage(hostRoot, 'rhythm-game', resolve(appRoot, 'rhythm-game.js'))
 writeAliasPackage(hostRoot, 'monotonic-clock', resolve(hostRoot, 'app/monotonic-clock.ts'))
@@ -519,6 +520,7 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
   const remote = { state: 'standby', activationState: 'inactive', subscribe: () => () => undefined }
   const effects = new Set<unknown>()
   let select: ((target: unknown, value: string) => void) | undefined
+  let clap: typeof select
   let personality: typeof select
   const robot = {
     ui: {
@@ -556,6 +558,7 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
     drawer: {
       addDrawerButton(button: { key: string; callback: typeof select }) {
         if (button.key === 'companion-signal') select = button.callback
+        if (button.key === 'companion-clap') clap = button.callback
         if (button.key === 'companion-personality') personality = button.callback
       },
     },
@@ -648,6 +651,53 @@ test('touch wiring yields to conversation, apps, audio, MODs and idle suppressio
     assert.equal((Array.from(effects)[0] as { text: string }).text, 'personality.balanced / mood.balanced')
     advance(2600)
     assert.equal(effects.size, 0)
+    let push: (bytes: Uint8Array) => void = () => assert.fail('input not started')
+    const events: string[] = []
+    resetModules({
+      'stackchan-gateway-microphone': (_send: unknown, _fail: unknown, local: typeof push) => ({
+        start() {
+          push = local
+          events.push('start')
+        },
+        stop() {
+          events.push('stop')
+        },
+      }),
+    })
+    Object.assign(robot.audio, {
+      toneOwned(hz: number) {
+        events.push(String(hz))
+      },
+    })
+    remote.activationState = 'active'
+    clap?.(robot, 'normal')
+    assert.equal(events.length, 0)
+    remote.activationState = 'inactive'
+    clap?.(robot, 'normal')
+    assert.equal(effects.size, 1)
+    const samples = new Int16Array(16000 * 2)
+    samples.fill(2200, 4800, 5120)
+    samples.fill(-6000, 11200, 11520)
+    push(new Uint8Array(samples.buffer))
+    advance(20)
+    assert.deepEqual(events, ['start', 'stop', '660'])
+    advance(400)
+    assert.equal(events.at(-1), '990')
+    assert.equal(active, 'wink')
+    advance(1300)
+    assert.equal(effects.size, 0)
+    clap?.(robot, 'low')
+    remote.activationState = 'active'
+    advance(40)
+    assert.deepEqual(events.slice(-2), ['start', 'stop'])
+    remote.activationState = 'inactive'
+    clap?.(robot, 'high')
+    touch?.({ gesture: 'press', ticks: now })
+    assert.equal(effects.size, 0)
+    assert.deepEqual(events.slice(-2), ['start', 'stop'])
+    clap?.(robot, 'normal')
+    advance(20020)
+    assert.equal(events.at(-1), 'stop')
     select?.(robot, '4')
     assert.equal(effects.size, 1)
     close?.()
