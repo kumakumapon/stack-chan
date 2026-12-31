@@ -30,7 +30,7 @@ For CoreS3 acceptance, verify each gesture, replay with and without audible cues
 
 ## Face following and welcome back (#83)
 
-With the head near centre and the robot idle, select **遊ぶ → 顔を追う（カメラ開始）**. The mode is off at boot and never resumes automatically. In the simulator, allow camera access. This mode requires live frames and will not substitute the preview test pattern. Head touch pauses while the camera is open. Tap **カメラ使用中・停止** on the LCD to stop, including while permission is pending. Conversation, manual actions and leaving the face screen take priority. Quiet hours, low battery or being carried can prevent activation.
+With the head near centre and the robot idle, select **遊ぶ → 顔を追う** (camera icon). The mode is off at boot and never resumes automatically. In the simulator, allow camera access. This mode requires live frames and will not substitute the preview test pattern. Head touch pauses while the camera is open. Tap **カメラ使用中・停止** on the LCD to stop, including while permission is pending. Conversation, manual actions and leaving the face screen take priority. Quiet hours, low battery or being carried can prevent activation.
 
 - Face the camera in good light. The detector looks for roughly frontal faces about 40–120 pixels across in a 160×120 image. It follows the strongest cluster of detections, without identifying anyone. Side views, occlusion, pictures and background patterns can cause misses or false positives.
 - Three consistent samples at least 400 ms apart enable motion. The centre dead zone is 16% of each half-axis. Smoothing and a maximum change of 0.03 radians per 100 ms tick limit jitter. Targets stay within ±25° yaw and ±12° pitch (approximately). A miss holds the last target.

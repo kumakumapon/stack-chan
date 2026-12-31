@@ -474,15 +474,18 @@ export class StackchanRuntimeContext implements StackchanContext {
         return context.pose
       },
       lookAt(position) {
+        carryState(context).stopTracking?.()
         context.lookAt(position)
       },
       lookAway() {
         context.lookAway()
       },
       setPose(pose, time) {
+        carryState(context).stopTracking?.()
         return context.setPose(pose, time)
       },
       setTorque(torque) {
+        if (torque) carryState(context).stopTracking?.()
         return context.setTorque(torque)
       },
       getDriverDiagnostics() {

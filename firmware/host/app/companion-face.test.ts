@@ -29,6 +29,9 @@ function setup() {
     format: 'rgb565le' as const,
     ready: () => ready,
     detector: { locate: () => hit },
+    async read(): Promise<{ y: number; p: number } | undefined> {
+      return { y: 0, p: 0 }
+    },
     async torque(on: boolean) {
       events.push(on ? 'on' : 'off')
     },
@@ -43,7 +46,7 @@ function setup() {
       events.push(failed ? 'failed' : 'done')
     },
   }
-  const session = new FaceFollow(controls, 0, 0)
+  const session = new FaceFollow(controls)
   return {
     session,
     controls,
@@ -89,6 +92,28 @@ test('require stable hits, suppress jitter, cap travel and release resources on 
   assert.equal(h.moves.length, count)
   assert.deepEqual(h.events.slice(-3), ['off', 'stop', 'done'])
   assert.equal(h.events.filter((e) => e === 'capture').length, h.events.filter((e) => e === 'close').length)
+})
+
+test('restart from measured head angles and refuse invalid or preempted readings', async () => {
+  for (const mode of ['resume', 'invalid', 'far', 'cancel']) {
+    const h = setup()
+    h.controls.read = async () => {
+      if (mode === 'cancel') h.block()
+      if (mode === 'invalid') return undefined
+      return { y: mode === 'far' ? 0.7 : 0.4, p: 0.2 }
+    }
+    await h.session.start()
+    h.face(120, 60)
+    for (const time of [0, 400, 800]) await h.session.tick(time)
+    if (mode === 'resume') {
+      assert(Math.abs(h.moves[0][0] - 0.37) < 0.001)
+      assert.equal(h.moves[0][1], 0.2)
+      h.session.stop()
+    } else {
+      assert(!h.events.includes('on'))
+      assert(h.events.includes('stop'))
+    }
+  }
 })
 
 test('greet only after confirmed presence, ten seconds away and a stable return', async () => {

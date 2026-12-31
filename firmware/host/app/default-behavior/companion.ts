@@ -26,7 +26,6 @@ import { getTimezonePreset } from 'timezone-model'
 export function installCompanion(
   robot: Parameters<NonNullable<StackchanAppBehavior['onContextCreated']>>[0],
   options: Parameters<NonNullable<StackchanAppBehavior['onContextCreated']>>[1],
-  tracking: { stop?: () => void } = {},
 ) {
   const carry = carryState(robot)
   const settings = options?.config?.companion ?? {}
@@ -92,7 +91,7 @@ export function installCompanion(
       !noticeBalloon,
     () => timeContext()?.quiet === true,
     () => {
-      tracking.stop?.()
+      carry.stopTracking?.()
       interaction?.cancel()
       lastAction = Date.now()
     },
@@ -112,7 +111,7 @@ export function installCompanion(
   }
   const play = (name: PerformanceName) => {
     wake()
-    tracking.stop?.()
+    carry.stopTracking?.()
     signal.cancel()
     lastAction = Date.now()
     if (remote?.activationState === 'active') remote.deactivate()
@@ -182,7 +181,7 @@ export function installCompanion(
     callback: (_target, value) => {
       if (!isReactionName(value)) return
       wake()
-      tracking.stop?.()
+      carry.stopTracking?.()
       signal.cancel()
       lastAction = Date.now()
       if (remote?.activationState === 'active') remote.deactivate()
@@ -197,7 +196,7 @@ export function installCompanion(
   // which Modules.has reports; play-pack.architecture.ts keeps that removal whole.
   const playable = (module: string) => controller?.launchMiniApp !== undefined && Modules.has(module)
   const launch = (id: string) => {
-    tracking.stop?.()
+    carry.stopTracking?.()
     signal.cancel()
     lastAction = Date.now()
     interaction?.cancel()
@@ -230,7 +229,7 @@ export function installCompanion(
     })
   const start = () => {
     wake()
-    tracking.stop?.()
+    carry.stopTracking?.()
     signal.cancel()
     interaction?.cancel()
     lastAction = Date.now()
@@ -260,7 +259,7 @@ export function installCompanion(
   if (controller)
     controller.onCompanionTap = () => {
       wake()
-      tracking.stop?.()
+      carry.stopTracking?.()
       signal.cancel()
       lastAction = Date.now()
       if (remote) {
@@ -272,7 +271,7 @@ export function installCompanion(
     }
   const unsubscribe = remote?.subscribe((state, error) => {
     wake()
-    tracking.stop?.()
+    carry.stopTracking?.()
     signal.cancel()
     interaction?.cancel()
     lastAction = Date.now()
@@ -293,7 +292,7 @@ export function installCompanion(
   })
   const boot = Timer.set(() => {
     if (carry.held) return
-    if (tracking.stop) return
+    if (carry.stopTracking) return
     if (settings.greetingOnBoot !== 0 && settings.greetingOnBoot !== false && !signal.active() && isFree()) {
       // Without a synced clock keep the original greeting path (no retry).
       const time = timeContext()
@@ -342,7 +341,7 @@ export function installCompanion(
     timer: Timer,
     onLow: () => {
       wake()
-      tracking.stop?.()
+      carry.stopTracking?.()
       signal.cancel()
       if (!isFree() || (remote && remote.state !== 'standby')) return false
       robot.reaction.play('sleepy-yawn', { intensity: 0.2 })
@@ -413,7 +412,7 @@ export function installCompanion(
       if (change === 'lift') {
         pendingCuddle = false
         // Lock precedes cancellation so restoring a previous gesture cannot move the neck.
-        tracking.stop?.()
+        carry.stopTracking?.()
         signal.cancel()
         interaction?.cancel()
         carry.onLift?.()
@@ -468,7 +467,7 @@ export function installCompanion(
         if (isCompanionIdleSuppressed(robot)) return 'suppressed'
         if (Date.now() - lastAction < 30000) return 'recent'
         if (carry.held) return 'held'
-        if (tracking.stop) return 'camera'
+        if (carry.stopTracking) return 'camera'
         if (signal.active()) return 'signal'
         const busy = busyReason()
         if (busy) return busy
@@ -499,7 +498,7 @@ export function installCompanion(
     stopCuddle()
     carry.reset()
     carry.onLift = undefined
-    tracking.stop?.()
+    carry.stopTracking?.()
     signal.cancel()
     memory.flush()
     interaction?.close()

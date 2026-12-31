@@ -9,6 +9,7 @@ type Controls = {
   detector: FaceDetector
   format: 'rgb565le' | 'rgb565be'
   ready: (greeting: boolean) => boolean
+  read: () => Promise<{ y: number; p: number } | undefined>
   torque: (on: boolean) => Promise<void>
   move: (yaw: number, pitch: number) => Promise<void>
   greet: () => { cancel(): boolean } | undefined
@@ -25,8 +26,8 @@ function step(angle: number, offset: number, limit: number) {
 export class FaceFollow {
   readonly #controls: Controls
   readonly #work = new Uint32Array(97 * 73)
-  #yaw: number
-  #pitch: number
+  #yaw = 0
+  #pitch = 0
   #x = 0
   #y = 0
   #hits = 0
@@ -42,10 +43,8 @@ export class FaceFollow {
   #greeting: { cancel(): boolean } | undefined
   readonly #options: { width: number; height: number; imageType: Controls['format']; liveOnly: boolean }
 
-  constructor(controls: Controls, yaw: number, pitch: number) {
+  constructor(controls: Controls) {
     this.#controls = controls
-    this.#yaw = yaw
-    this.#pitch = pitch
     this.#options = { width: 160, height: 120, imageType: controls.format, liveOnly: true }
   }
 
@@ -104,6 +103,16 @@ export class FaceFollow {
         }
       }
       if (this.#hits < 3 || !this.#ready()) return
+      if (!this.#powered) {
+        if (Math.abs(this.#x) < 0.16 && Math.abs(this.#y) < 0.16) return
+        // The cached pose may predate the last session or a manual adjustment.
+        const rotation = await this.#controls.read()
+        if (!this.#ready()) return this.stop()
+        if (!rotation || !Number.isFinite(rotation.y + rotation.p)) return this.stop(true)
+        if (Math.abs(rotation.y) > 0.44 || Math.abs(rotation.p) > 0.21) return this.stop(true)
+        this.#yaw = rotation.y
+        this.#pitch = rotation.p
+      }
       // The CoreS3 driver has a fixed nonzero goal time. Limit the target
       // increment itself to 0.03 rad per tick, even on a large image error.
       const yaw = step(this.#yaw, -this.#x, 0.44)
