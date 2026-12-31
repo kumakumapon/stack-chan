@@ -9,6 +9,8 @@ export type CameraFrame = {
 }
 
 export type CameraCaptureOptions = {
+  /** Skip the simulator's generated preview when no live frame is available. */
+  liveOnly?: boolean
   width?: number
   height?: number
   imageType?: CameraImageType

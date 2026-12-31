@@ -24,6 +24,7 @@
     "app-default-behavior/companion": "../../companion",
     "companion-battery": "../../../companion-battery",
     "companion-carry": "../../../companion-carry",
+    "companion-face": "../../../companion-face",
     "companion-idle": "../../../companion-idle",
     "companion-interaction": "../../../companion-interaction",
     "companion-memory": "../../../companion-memory",

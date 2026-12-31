@@ -197,7 +197,7 @@ export default class Camera implements RobotCamera {
 
   #waitForFrame(camera: NativeImageInCamera): Promise<DisposableCameraBuffer | undefined> {
     return waitForInitialCameraFrame({
-      isCurrent: () => camera === this.#camera,
+      isCurrent: () => this.#running && camera === this.#camera,
       onTimeout: () => trace('[camera] capture timed out waiting for first frame\n'),
       pollMs: INITIAL_FRAME_POLL_MS,
       takeFrame: () => this.#takeFrame(camera),

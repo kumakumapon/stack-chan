@@ -29,7 +29,7 @@ type WasmCameraBridge = {
   startStatus?: () => number
   setTimer?: (callback: () => void, delay?: number) => unknown
   stop: () => void
-  capture: (width: number, height: number) => CameraFrame | undefined
+  capture: (width: number, height: number, liveOnly?: boolean) => CameraFrame | undefined
 }
 
 const hostCamera = (): HostCameraBridge | undefined =>
@@ -164,10 +164,12 @@ export default class Camera implements RobotCamera {
       const hostFrame = wasmBridge.capture(
         normalizeDimension(options.width, DEFAULT_WIDTH),
         normalizeDimension(options.height, DEFAULT_HEIGHT),
+        options.liveOnly,
       )
       if (hostFrame !== undefined) {
         return copyFrameToWasmHeap(hostFrame)
       }
+      if (options.liveOnly) return undefined
     }
 
     const hostFrame = await hostCamera()?.capture?.(options)
@@ -175,6 +177,7 @@ export default class Camera implements RobotCamera {
       return copyFrameToWasmHeap(hostFrame)
     }
 
+    if (options.liveOnly) return undefined
     const imageType = options.imageType ?? DEFAULT_IMAGE_TYPE
     if (imageType !== 'rgb565le' && imageType !== 'rgb565be') {
       return undefined

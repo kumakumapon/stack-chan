@@ -217,3 +217,29 @@ test('StackchanRuntimeCamera resumes touchPanel when camera start fails', async 
   await assert.rejects(async () => runtime.camera.start(), /camera start failed/)
   assert.deepEqual(events, ['touch.stop', 'camera.start', 'touch.start'])
 })
+
+test('stop during camera permission restores head touch and ignores a late start', async () => {
+  let allow: () => void = () => undefined
+  const events: string[] = []
+  const runtime = new StackchanRuntimeCamera({
+    camera: {
+      start: () =>
+        new Promise<void>((resolve) => {
+          allow = resolve
+        }),
+      stop() {},
+      capture: async () => undefined,
+    },
+    touchPanel: {
+      start: () => events.push('resume'),
+      stop: () => events.push('pause'),
+    },
+  })
+  const pending = runtime.start()
+  await runtime.stop()
+  assert.deepEqual(events, ['pause', 'resume'])
+  allow()
+  await pending
+  await runtime.capture()
+  assert.deepEqual(events, ['pause', 'resume', 'pause', 'resume'])
+})

@@ -40,6 +40,7 @@
       "./motion-driver-factory",
       "./companion-battery",
       "./companion-carry",
+      "./companion-face",
       "./companion-idle",
       "./companion-interaction",
       "./companion-memory",

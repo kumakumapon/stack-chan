@@ -28,6 +28,20 @@ With idle reactions enabled, the robot can occasionally initiate a saved signal 
 
 For CoreS3 acceptance, verify each gesture, replay with and without audible cues, interrupt with conversation and a Mini App, power-cycle after a complete batch, and verify the two reset actions independently.
 
+## Face following and welcome back (#83)
+
+With the head near centre and the robot idle, select **遊ぶ → 顔を追う（カメラ開始）**. The mode is off at boot and never resumes automatically. In the simulator, allow camera access. This mode requires live frames and will not substitute the preview test pattern. Head touch pauses while the camera is open. Tap **カメラ使用中・停止** on the LCD to stop, including while permission is pending. Conversation, manual actions and leaving the face screen take priority. Quiet hours, low battery or being carried can prevent activation.
+
+- Face the camera in good light. The detector looks for roughly frontal faces about 40–120 pixels across in a 160×120 image. It follows the strongest cluster of detections, without identifying anyone. Side views, occlusion, pictures and background patterns can cause misses or false positives.
+- Three consistent samples at least 400 ms apart enable motion. The centre dead zone is 16% of each half-axis. Smoothing and a maximum change of 0.03 radians per 100 ms tick limit jitter. Targets stay within ±25° yaw and ±12° pitch (approximately). A miss holds the last target.
+- After a confirmed sighting, leave the frame for at least ten seconds, then come back. A stable return triggers one brief happy expression. A different person can trigger it too. The first sighting and brief gaps do not trigger it. The camera continues looking during absence until stopped.
+
+### Detector choice and device checks
+
+The CoreS3 and WASM builds use the same local [OpenCV 4.4.0 frontal LBP cascade](https://github.com/opencv/opencv/blob/4.4.0/data/lbpcascades/lbpcascade_frontalface.xml). A scan uses a 38,400-byte RGB565 frame and a reusable 28,324-byte integral image. These figures exclude camera driver buffers and runtime overhead. The session closes each frame and clears the integral image. No image is saved or sent to the Gateway. Running the detector remotely on equivalent raw input would require a connection and 96,000 bytes/s at 2.5 fps before transport overhead. The host C probe reports CPU time on a small public-domain fixture in CI. It does not measure device latency or Gateway round trips.
+
+Before release, check camera orientation and actual movement on both axes, centre stability, prolonged absence and a single greeting on return. Measure frame time, free heap and responsiveness on CoreS3. Interrupt with conversation and manual actions, repeat stop/start and verify camera preview and head touch recover.
+
 ## Sound play (#82)
 
 Open **遊ぶ → 音あそび** and choose Start at normal sensitivity. Choose high for softer sounds or low in noisy rooms. The microphone indicator appears only for this round. Wait a moment, then clap or make one to four short sounds 180–890 ms apart. The device listens for at most 20 seconds. Touch the head or select Stop to cancel. Leaving the face screen or starting a conversation also ends the round.

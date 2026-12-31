@@ -32,6 +32,7 @@ export type RuntimeCameraConstructorParam = {
 export class StackchanRuntimeCamera implements RobotCamera {
   #camera: RobotCamera
   #cameraActive = false
+  #generation = 0
   #touchPanel: ManagedTouchPanel | undefined
   #touchPanelPaused = false
 
@@ -49,6 +50,7 @@ export class StackchanRuntimeCamera implements RobotCamera {
   }
 
   start(options?: Parameters<RobotCamera['start']>[0]): Promise<void> | void {
+    const generation = ++this.#generation
     const wasActive = this.#cameraActive
     if (!wasActive) this.#pauseTouchPanel()
     try {
@@ -57,11 +59,12 @@ export class StackchanRuntimeCamera implements RobotCamera {
       if (isThenable(result)) {
         return result.then(
           () => {
+            if (generation !== this.#generation) return
             traceMessage('[runtime-camera] start done\n')
             this.#cameraActive = true
           },
           (error) => {
-            if (!wasActive) this.#resumeTouchPanel()
+            if (generation === this.#generation && !wasActive) this.#resumeTouchPanel()
             throw error
           },
         )
@@ -75,7 +78,8 @@ export class StackchanRuntimeCamera implements RobotCamera {
   }
 
   stop(): Promise<void> | void {
-    const wasActive = this.#cameraActive
+    ++this.#generation
+    const wasActive = this.#cameraActive || this.#touchPanelPaused
     const finish = () => {
       traceMessage('[runtime-camera] stop camera done\n')
       this.#cameraActive = false
@@ -108,6 +112,7 @@ export class StackchanRuntimeCamera implements RobotCamera {
   }
 
   close(): Promise<void> | void {
+    ++this.#generation
     const finish = () => {
       const result = this.#camera.close?.()
       const done = () => {

@@ -656,6 +656,7 @@ export function createHostCameraBridge({
     browserCameraStarted = false
     currentFacingMode = undefined
     if (mediaVideo) mediaVideo.srcObject = null
+    if (mediaCanvas) mediaCanvas.width = 0
   }
 
   // options.video, when given, always wins over facingMode: it lets a caller hand getUserMedia
@@ -788,7 +789,7 @@ export function createHostCameraBridge({
       const imageType = options.imageType ?? DEFAULT_CAMERA_IMAGE_TYPE
       if (imageType !== 'rgb565le') return undefined
 
-      return captureBrowserCamera(options) ?? createSyntheticCameraFrame(options)
+      return captureBrowserCamera(options) ?? (options.liveOnly ? undefined : createSyntheticCameraFrame(options))
     },
   }
 }
