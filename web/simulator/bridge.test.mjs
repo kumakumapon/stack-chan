@@ -657,6 +657,7 @@ describe('Host.Camera bridge', () => {
 
     assert.equal(bridge.isBrowserCameraStarted(), false)
     assert.equal(frame.buffer.byteLength, 2 * 2 * 2)
+    assert.equal(bridge.capture({ liveOnly: true }), undefined)
     assert.match(warnings[0][0], /browser camera unavailable/)
   })
 

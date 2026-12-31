@@ -23,7 +23,10 @@ import Timer from 'timer'
 import { getTimezonePreset } from 'timezone-model'
 
 /** Character actions and touch play, coordinated with conversation and legacy petting. */
-export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreated']> = (robot, options) => {
+export function installCompanion(
+  robot: Parameters<NonNullable<StackchanAppBehavior['onContextCreated']>>[0],
+  options: Parameters<NonNullable<StackchanAppBehavior['onContextCreated']>>[1],
+) {
   const carry = carryState(robot)
   const settings = options?.config?.companion ?? {}
   const remote = robot.conversation.remoteSession
@@ -88,6 +91,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       !noticeBalloon,
     () => timeContext()?.quiet === true,
     () => {
+      carry.stopTracking?.()
       interaction?.cancel()
       lastAction = Date.now()
     },
@@ -107,6 +111,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   }
   const play = (name: PerformanceName) => {
     wake()
+    carry.stopTracking?.()
     signal.cancel()
     lastAction = Date.now()
     if (remote?.activationState === 'active') remote.deactivate()
@@ -176,6 +181,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     callback: (_target, value) => {
       if (!isReactionName(value)) return
       wake()
+      carry.stopTracking?.()
       signal.cancel()
       lastAction = Date.now()
       if (remote?.activationState === 'active') remote.deactivate()
@@ -190,6 +196,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   // which Modules.has reports; play-pack.architecture.ts keeps that removal whole.
   const playable = (module: string) => controller?.launchMiniApp !== undefined && Modules.has(module)
   const launch = (id: string) => {
+    carry.stopTracking?.()
     signal.cancel()
     lastAction = Date.now()
     interaction?.cancel()
@@ -222,6 +229,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     })
   const start = () => {
     wake()
+    carry.stopTracking?.()
     signal.cancel()
     interaction?.cancel()
     lastAction = Date.now()
@@ -251,6 +259,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   if (controller)
     controller.onCompanionTap = () => {
       wake()
+      carry.stopTracking?.()
       signal.cancel()
       lastAction = Date.now()
       if (remote) {
@@ -262,6 +271,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     }
   const unsubscribe = remote?.subscribe((state, error) => {
     wake()
+    carry.stopTracking?.()
     signal.cancel()
     interaction?.cancel()
     lastAction = Date.now()
@@ -282,6 +292,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   })
   const boot = Timer.set(() => {
     if (carry.held) return
+    if (carry.stopTracking) return
     if (settings.greetingOnBoot !== 0 && settings.greetingOnBoot !== false && !signal.active() && isFree()) {
       // Without a synced clock keep the original greeting path (no retry).
       const time = timeContext()
@@ -330,6 +341,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     timer: Timer,
     onLow: () => {
       wake()
+      carry.stopTracking?.()
       signal.cancel()
       if (!isFree() || (remote && remote.state !== 'standby')) return false
       robot.reaction.play('sleepy-yawn', { intensity: 0.2 })
@@ -400,6 +412,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       if (change === 'lift') {
         pendingCuddle = false
         // Lock precedes cancellation so restoring a previous gesture cannot move the neck.
+        carry.stopTracking?.()
         signal.cancel()
         interaction?.cancel()
         carry.onLift?.()
@@ -454,6 +467,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
         if (isCompanionIdleSuppressed(robot)) return 'suppressed'
         if (Date.now() - lastAction < 30000) return 'recent'
         if (carry.held) return 'held'
+        if (carry.stopTracking) return 'camera'
         if (signal.active()) return 'signal'
         const busy = busyReason()
         if (busy) return busy
@@ -484,6 +498,7 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     stopCuddle()
     carry.reset()
     carry.onLift = undefined
+    carry.stopTracking?.()
     signal.cancel()
     memory.flush()
     interaction?.close()
@@ -500,4 +515,13 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
       controller.onCompanionMotion = undefined
     }
   })
+
+  return (greeting: boolean) =>
+    isFree(greeting && robot.reaction.status().active === 'happy-sparkle') &&
+    canInteract() &&
+    !carry.held &&
+    !signal.active() &&
+    !interaction?.reserved &&
+    !noticeBalloon &&
+    !timeContext()?.quiet
 }

@@ -4,6 +4,8 @@ type CarryEvent = 'lift' | 'sleep' | 'land'
 /** Infer handling, not absolute height. Never release the head lock on missing samples. */
 export class CarryState {
   onLift?: () => void
+  /** Release the optional camera follower before a higher-priority motion takes the head. */
+  stopTracking?: () => void
   held = false
   sleeping = false
   #ready = false

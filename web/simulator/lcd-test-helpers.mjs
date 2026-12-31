@@ -1,18 +1,18 @@
 // Deliver distinct frames so Piu processes moves before the release event.
-export async function dragLcd(page, fromY, toY, clock = true) {
+export async function dragLcd(page, fromY, toY, clock = true, x = 140) {
   const send = async (type, y) => {
     await page.locator('canvas[aria-hidden="true"]').evaluate(
-      (canvas, { type, y }) => {
+      (canvas, { type, x, y }) => {
         const bounds = canvas.getBoundingClientRect()
         canvas.dispatchEvent(
           new MouseEvent(type, {
-            clientX: bounds.left + 140,
+            clientX: bounds.left + x,
             clientY: bounds.top + y,
             bubbles: true,
           })
         )
       },
-      { type, y }
+      { type, x, y }
     )
     if (clock) await page.clock.runFor(30)
     else await page.waitForTimeout(30)

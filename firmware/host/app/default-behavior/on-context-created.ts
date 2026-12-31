@@ -4,15 +4,20 @@ import { DogFace, ImageFace, SimpleFace } from 'behaviors/face'
 import type { CameraImageType } from 'camera'
 import { type CameraPreviewFrame, createCameraPreviewDialog, prepareCameraPreviewFrame } from 'camera-preview'
 import { carryState } from 'companion-carry'
+import { type FaceDetector, FaceFollow } from 'companion-face'
 import { Emoticon, type EmoticonKey } from 'effects/emoticon'
+import { SpeechBalloon } from 'effects/speech-balloon'
 import { Emotion, EmotionNames } from 'face-state'
 import { type HandAnimationName, isHandAnimationName } from 'hands'
 import type { MotionType } from 'imu'
 import { localize } from 'localization'
 import config from 'mc/config'
+import Modules from 'modules'
+import { monotonicNow } from 'monotonic-clock'
 import type { Content as PiuContent } from 'piu/MC'
 import { randomBetween, wait } from 'stackchan-util'
 import Timer from 'timer'
+import { ActionButton } from 'ui-controls'
 
 const FORWARD = {
   y: 0,
@@ -60,11 +65,16 @@ function errorMessage(error: unknown): string {
 }
 
 export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreated']> = (robot, options) => {
-  installCompanion(robot, options)
+  const available = installCompanion(robot, options)
+  let previewBusy = false
   const carry = carryState(robot)
   const addDiagnostic: typeof robot.drawer.addDrawerButton = (button) =>
     robot.drawer.addDrawerButton({
       ...button,
+      callback: (target, value) => {
+        carry.stopTracking?.()
+        return button.callback(target, value)
+      },
       group: button.key === 'toggleFace' || button.key === 'toggleColor' ? '設定' : '診断',
     })
   const emotions: Emotion[] = EmotionNames.map((name) => Emotion[name])
@@ -336,6 +346,8 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
   syncHandAnimation()
 
   const runCameraPreview = async (target: typeof robot) => {
+    if (previewBusy || carry.stopTracking) return
+    previewBusy = true
     let frame: Awaited<ReturnType<typeof target.camera.capture>> | undefined
     let previewFrame: CameraPreviewFrame | undefined
     const stopCameraAfterPreviewPaint = () =>
@@ -413,8 +425,70 @@ export const onContextCreated: NonNullable<StackchanAppBehavior['onContextCreate
         trace('[CameraPreview] frame close done\n')
       }
       await stopCameraAfterPreviewPaint()
+      previewBusy = false
       hideBalloonLater(1200)
     }
+  }
+  if (robot.camera.available && Modules.has('face-locator') && !Modules.has('mod')) {
+    const notice = (key: string) => {
+      const balloon = new SpeechBalloon({ text: localize(key) })
+      robot.ui.addEffect(balloon)
+      Timer.set(() => {
+        if (!closed) robot.ui.removeEffect(balloon)
+      }, 2000)
+    }
+    robot.drawer.addDrawerButton({
+      key: 'companion-follow',
+      group: '遊ぶ',
+      label: localize('follow.title'),
+      icon: 'camera',
+      callback: () => {
+        closeDrawer()
+        if (carry.stopTracking) return carry.stopTracking()
+        const ready = (greeting: boolean) =>
+          !closed && !isMoving && !isFollowing && !previewBusy && !pettingMotionActive && available(greeting)
+        if (!ready(false)) {
+          notice('follow.busy')
+          return
+        }
+        const stop = new ActionButton(
+          {
+            name: 'followStop',
+            icon: 'camera',
+            label: localize('follow.stop'),
+            onTap: () => session.stop(),
+          },
+          { left: 60, right: 60, bottom: 6, height: 40 },
+        )
+        const session = new FaceFollow({
+          camera: robot.camera,
+          detector: Modules.importNow('face-locator') as FaceDetector,
+          format: CAMERA_PREVIEW_CAPTURE_IMAGE_TYPE,
+          ready,
+          read: async () => {
+            const result = await robot.motion.getRotation()
+            return result.success ? result.value : undefined
+          },
+          torque: (on) => robot.setTorque(on),
+          move: (yaw, pitch) => robot.setPose(poseForRotation({ y: yaw, p: pitch, r: 0 }), 0.1),
+          greet: () => {
+            const result = robot.reaction.playOwned?.('happy-sparkle', { intensity: 0.4 })
+            return result?.ok ? result : undefined
+          },
+          finish: (failed) => {
+            Timer.clear(timer)
+            carry.stopTracking = undefined
+            if (closed) return
+            robot.ui.removeEffect(stop)
+            if (failed) notice('follow.error')
+          },
+        })
+        robot.ui.addEffect(stop)
+        carry.stopTracking = () => session.stop()
+        const timer = Timer.repeat(() => void session.tick(monotonicNow()), 100)
+        void session.start()
+      },
+    })
   }
   if (robot.camera.available !== false) {
     addDiagnostic({

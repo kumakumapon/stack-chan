@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { resolveChromium, startPreview } from '../test-preview-server.mjs'
-import { launcherRow, tapLauncherRow } from './lcd-test-helpers.mjs'
+import { dragLcd, launcherRow, tapLauncherRow } from './lcd-test-helpers.mjs'
 
 assert.ok(existsSync('simulator/mc.wasm'), 'build the WASM host first')
 assert.ok(existsSync('mod-gallery/samples/stackchan-pet/stackchan-pet.xsa'), 'stage the Pet MOD first')
@@ -136,6 +136,64 @@ try {
       assert.match(await log(), /\[carry\] land/)
       await page.clock.runFor(2500)
       console.log('[Companion] stroke, lift, rocking, sleep and landing passed')
+
+      // Feed a real browser video track from the native probe's 32x32 fixture.
+      // The permission mock never opens a camera on the machine running this test.
+      const fixture = readFileSync('../firmware/host/modules/camera/__tests__/frontal-face.txt', 'utf8')
+      const mockCamera = (sample) => {
+        navigator.mediaDevices.getUserMedia = async () => {
+          const canvas = document.createElement('canvas')
+          canvas.width = 160
+          canvas.height = 120
+          const ctx = canvas.getContext('2d')
+          const stream = canvas.captureStream(10)
+          const [track] = stream.getVideoTracks()
+          globalThis.followTrack = track
+          ctx.fillStyle = 'black'
+          ctx.fillRect(0, 0, 160, 120)
+          const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+          for (let y = 0; y < 80; y++) {
+            for (let x = 0; x < 80; x++) {
+              const v = alphabet.indexOf(sample[Math.floor(y / 2.5) * 32 + Math.floor(x / 2.5)]) * 4
+              ctx.fillStyle = `rgb(${v},${v},${v})`
+              ctx.fillRect(x, y + 20, 1, 1)
+            }
+          }
+          // Chromium can discard the first frame before video.play attaches.
+          // Keep publishing the same pixels until the host stops its track.
+          const frame = ctx.getImageData(0, 0, 160, 120)
+          const publish = setInterval(() => {
+            if (track.readyState === 'ended') return clearInterval(publish)
+            track.requestFrame()
+            ctx.putImageData(frame, 0, 0)
+          }, 100)
+          return stream
+        }
+      }
+      await page.evaluate(mockCamera, fixture.replace(/\s/g, ''))
+      // The drawer remembers Play from signal enrollment. Follow is its last action.
+      await tap(160, 110)
+      await tap(298, 22)
+      await page.clock.runFor(300)
+      for (let i = 0; i < 6; i++) await dragLcd(page, 218, 20, true, 240)
+      await tap(240, 218)
+      const state = () => page.evaluate(() => globalThis.followTrack?.readyState)
+      assert.equal(await state(), 'live', (await log()).slice(-1500))
+      const turn = /applyRotation y=0\.[0-9]+ .*time=0\.1\b/
+      for (let i = 0; i < 50; i++) {
+        await page.clock.runFor(100)
+        // Video playback uses a separate clock from the simulated LCD.
+        await page.waitForTimeout(60)
+        const sessionLog = (await log()).split('[runtime-camera] start begin').at(-1)
+        if (turn.test(sessionLog) || (await state()) === 'ended') break
+      }
+      const output = await log()
+      assert.match(output.split('[runtime-camera] start begin').at(-1), turn, output.slice(-1800))
+      await capture('follow')
+      await tap(160, 214)
+      await page.clock.runFor(300)
+      assert.equal(await state(), 'ended', (await log()).slice(-1500))
+      console.log('[Companion] camera track, native face location, turn and LCD stop passed')
     }
     await open()
     await capture('ready')

@@ -46,6 +46,8 @@ void xs_stackchan_wasm_camera_stop(xsMachine* the)
 {
 	EM_ASM({
 		const camera = stackchanRuntime.host && stackchanRuntime.host.Camera;
+		if (stackchanRuntime.state.cameraStart)
+			stackchanRuntime.state.cameraStart.status = -1;
 		if (camera && camera.stop)
 			camera.stop();
 	});
@@ -55,6 +57,7 @@ void xs_stackchan_wasm_camera_capture(xsMachine* the)
 {
 	int width = (xsmcArgc > 0) ? xsmcToInteger(xsArg(0)) : 96;
 	int height = (xsmcArgc > 1) ? xsmcToInteger(xsArg(1)) : 96;
+	int liveOnly = (xsmcArgc > 2) ? xsmcToBoolean(xsArg(2)) : 0;
 	int length = EM_ASM_INT({
 		const camera = stackchanRuntime.host && stackchanRuntime.host.Camera;
 		let frame;
@@ -63,6 +66,7 @@ void xs_stackchan_wasm_camera_capture(xsMachine* the)
 			options.width = $0;
 			options.height = $1;
 			options.imageType = "rgb565le";
+			options.liveOnly = !!$2;
 			frame = camera && camera.capture ? camera.capture(options) : undefined;
 		}
 		catch (error) {
@@ -78,7 +82,7 @@ void xs_stackchan_wasm_camera_capture(xsMachine* the)
 		state.data = data;
 		stackchanRuntime.state.cameraCapture = state;
 		return data.byteLength;
-	}, width, height);
+	}, width, height, liveOnly);
 	if (length <= 0) {
 		xsmcSetUndefined(xsResult);
 		return;
@@ -103,6 +107,7 @@ void xs_stackchan_wasm_camera_capture(xsMachine* the)
 		const state = stackchanRuntime.state.cameraCapture;
 		if (state && state.data)
 			HEAPU8.set(state.data.subarray(0, $1), $0);
+		stackchanRuntime.state.cameraCapture = undefined;
 	}, buffer, length);
 	xsmcSet(xsResult, xsID("buffer"), xsVar(0));
 }
