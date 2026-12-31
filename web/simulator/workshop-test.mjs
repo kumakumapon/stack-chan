@@ -95,12 +95,13 @@ try {
     (await page.getByRole('status').allTextContents()).some((text) => text.includes('パフォーマンス=studio')),
     'LCD preview uses the Studio player'
   )
-  await open('workshop')
+  await tap(160, 210)
   await page.clock.runFor(650)
   assert(
     (await page.getByRole('status').allTextContents()).some((text) => text.includes('パフォーマンス=なし')),
-    'face tap stops LCD preview'
+    'stop button ends LCD preview'
   )
+  await open('workshop')
   await tap(140, 58)
   const initial = await image()
   await tap(140, 154)

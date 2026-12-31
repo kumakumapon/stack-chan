@@ -250,11 +250,6 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
   })
   if (controller)
     controller.onCompanionTap = () => {
-      if (robot.performance.status().active === 'studio') {
-        robot.performance.cancel()
-        lastAction = Date.now()
-        return
-      }
       wake()
       signal.cancel()
       lastAction = Date.now()

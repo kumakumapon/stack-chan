@@ -5,6 +5,7 @@ import type { MiniAppDefinition } from 'mini-app'
 import Modules from 'modules'
 import { Container, Label } from 'piu/MC'
 import Preference from 'preference'
+import Timer from 'timer'
 import { ActionButton } from 'ui-controls'
 import { uiStyles } from 'ui-theme'
 import {
@@ -55,6 +56,8 @@ export function createWorkshopApp(service: WorkshopService): MiniAppDefinition {
   let tone = 0
   let index = 0
   let slot = 0
+  let cleanup: (() => void) | undefined
+  service.context.lifecycle.onClose(() => cleanup?.())
   const key = () => `trick${slot}`
   const load = () => {
     const raw = Preference.get('sc_workshop', key())
@@ -161,7 +164,34 @@ export function createWorkshopApp(service: WorkshopService): MiniAppDefinition {
           return show('busy')
         const value = buildTrick(title, steps, tone)
         if (!robot.performance.playStudio?.(value).ok) return show('busy')
+        cleanup?.()
+        const started = robot.performance.status().startedAt
+        const owns = () => {
+          const status = robot.performance.status()
+          return status.active === 'studio' && status.startedAt === started
+        }
+        const stop = new ActionButton(
+          {
+            name: 'trickStop',
+            icon: 'play',
+            label: localize('trick.stop'),
+            onTap: () => {
+              if (owns()) robot.performance.cancel()
+              cleanup?.()
+            },
+          },
+          { left: 100, right: 100, bottom: 8, height: 40 },
+        )
         robot.ui.showFace()
+        robot.ui.addEffect(stop)
+        const timer = Timer.repeat(() => {
+          if (!owns()) cleanup?.()
+        }, 100)
+        cleanup = () => {
+          cleanup = undefined
+          Timer.clear(timer)
+          robot.ui.removeEffect(stop)
+        }
         if (tone && service.settings().sound) robot.audio.toneOwned?.(tone, 120)
       }
       const editor = () => {
