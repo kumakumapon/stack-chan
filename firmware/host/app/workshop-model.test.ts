@@ -7,7 +7,7 @@ import { writeAliasPackage } from '../modules/testing/node-alias-package.js'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 writeAliasPackage(root, 'quiz', resolve(root, 'app/quiz.js'))
 writeAliasPackage(root, 'workshop-model', resolve(root, 'app/workshop-model.js'))
-const { parseQuizDeck, StorySession, validateStory } = await import('./workshop-model.js')
+const { buildTrick, parseQuizDeck, readTrick, StorySession, validateStory } = await import('./workshop-model.js')
 const validateStudio: typeof import('./workshop-model.js').validateStudio = (await import('./workshop-model.js'))
   .validateStudio
 
@@ -102,4 +102,24 @@ test('studio bounds names, raw commands, order, cue count, spacing and duration'
     { ...timeline, cues: [{ at: 0, reaction: 'unknown' }] },
   ])
     assert.throws(() => validateStudio(value))
+})
+
+test('device tricks preserve ordering, waits and start sound within the studio limits', () => {
+  const steps = [
+    { name: 'nod', durationMs: 4000 },
+    { name: 'delighted', durationMs: 3000 },
+  ]
+  const value = buildTrick('Hello', steps, 660)
+  validateStudio(value)
+  assert.deepEqual(value.cues, [
+    { at: 0, motion: 'nod' },
+    { at: 4000, reaction: 'delighted' },
+  ])
+  assert.deepEqual(readTrick(JSON.stringify(value)), { title: 'Hello', steps, tone: 660 })
+  const full = Array(6).fill({ name: 'greeting', durationMs: 5000 })
+  assert.equal(buildTrick('Dance', full, 0).durationMs, 30000)
+  assert.throws(() => buildTrick('Dance', [...full, steps[0]], 0))
+  assert.throws(() => buildTrick('Dance', [{ name: 'unknown', durationMs: 3000 }], 0))
+  assert.throws(() => readTrick(JSON.stringify({ ...value, tone: 12000 })))
+  assert.throws(() => readTrick('{'))
 })

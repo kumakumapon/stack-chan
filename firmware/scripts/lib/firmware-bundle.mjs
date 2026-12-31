@@ -397,9 +397,10 @@ function prepareBundleManifest(target, sdkconfigDirectory, outputDirectory) {
   )
   mkdirSync(directory, { recursive: true })
   writeFileSync(overrideManifestPath, `${JSON.stringify({ build: { SDKCONFIGPATH: sdkconfigDirectory } }, null, 2)}\n`)
+  const compiler = `node "${path.join(firmwareDirectory, 'scripts', 'compile-bundle.mjs').replaceAll('\\', '/')}"`
   writeFileSync(
     bundleManifestPath,
-    `${JSON.stringify({ include: [target.manifestPath, overrideManifestPath] }, null, 2)}\n`,
+    `${JSON.stringify({ include: [target.manifestPath, overrideManifestPath], typescript: { compiler } })}\n`,
   )
   return bundleManifestPath
 }

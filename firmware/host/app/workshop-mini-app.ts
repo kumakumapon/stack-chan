@@ -4,9 +4,19 @@ import { localize } from 'localization'
 import type { MiniAppDefinition } from 'mini-app'
 import Modules from 'modules'
 import { Container, Label } from 'piu/MC'
+import Preference from 'preference'
+import Timer from 'timer'
 import { ActionButton } from 'ui-controls'
 import { uiStyles } from 'ui-theme'
-import { type Story, StorySession } from 'workshop-model'
+import {
+  buildTrick,
+  readTrick,
+  STUDIO_MOTIONS,
+  STUDIO_REACTIONS,
+  type Story,
+  StorySession,
+  type TrickStep,
+} from 'workshop-model'
 import { type WorkshopService, workshopFor } from 'workshop-service'
 
 export function bundledStory(): Story {
@@ -38,6 +48,26 @@ export function bundledStory(): Story {
 }
 
 export function createWorkshopApp(service: WorkshopService): MiniAppDefinition {
+  const names = [...STUDIO_REACTIONS, ...STUDIO_MOTIONS] as string[]
+  const titles = ['hello', 'dance', 'cheer', 'rest', 'thanks', 'surprise'].map((key) => localize(`trick.${key}`))
+  // Keep the draft across a face preview. Only explicit save writes a slot.
+  let steps: TrickStep[] = []
+  let title = titles[0]
+  let tone = 0
+  let index = 0
+  let slot = 0
+  let cleanup: (() => void) | undefined
+  service.context.lifecycle.onClose(() => cleanup?.())
+  const key = () => `trick${slot}`
+  const load = () => {
+    const raw = Preference.get('sc_workshop', key())
+    if (typeof raw !== 'string') return undefined
+    try {
+      return readTrick(raw)
+    } catch {
+      return undefined
+    }
+  }
   return {
     id: 'stackchan.workshop',
     title: localize('workshop.title'),
@@ -121,6 +151,165 @@ export function createWorkshopApp(service: WorkshopService): MiniAppDefinition {
       const perform = (action: 'pair' | 'revoke' | 'read' | 'reply' | 'delete', id?: string) => {
         void service.act(action, id)
       }
+      const play = () => {
+        const robot = service.context
+        const remote = robot.conversation.remoteSession
+        if (
+          robot.audio.isActive ||
+          remote?.activationState === 'active' ||
+          (remote && remote.state !== 'standby' && remote.state !== 'blocked') ||
+          robot.reaction.status().active ||
+          robot.performance.status().active
+        )
+          return show('busy')
+        const value = buildTrick(title, steps, tone)
+        if (!robot.performance.playStudio?.(value).ok) return show('busy')
+        cleanup?.()
+        const started = robot.performance.status().startedAt
+        const owns = () => {
+          const status = robot.performance.status()
+          return status.active === 'studio' && status.startedAt === started
+        }
+        const stop = new ActionButton(
+          {
+            name: 'trickStop',
+            icon: 'play',
+            label: localize('trick.stop'),
+            onTap: () => {
+              if (owns()) robot.performance.cancel()
+              cleanup?.()
+            },
+          },
+          { left: 100, right: 100, bottom: 8, height: 40 },
+        )
+        robot.ui.showFace()
+        robot.ui.addEffect(stop)
+        const timer = Timer.repeat(() => {
+          if (!owns()) cleanup?.()
+        }, 100)
+        cleanup = () => {
+          cleanup = undefined
+          Timer.clear(timer)
+          robot.ui.removeEffect(stop)
+        }
+        if (tone && service.settings().sound) robot.audio.toneOwned?.(tone, 120)
+      }
+      const editor = () => {
+        const row = (id: string, at: number, run: () => void, label = localize(`trick.${id}`)) =>
+          button(`trick:${id}`, label, at * 33, run)
+        const back = () => show('trick')
+        const step = steps[index]
+        const action = step && localize(`trick.${step.name}`)
+        const position = `${index + 1}/${steps.length}`
+        if (page === 'trick') {
+          row(
+            'slot',
+            0,
+            () => {
+              slot = (slot + 1) % 3
+              render()
+            },
+            `#${slot + 1}  ${load()?.title ?? localize('trick.empty')}`,
+          )
+          row('open', 1, () => {
+            const saved = load()
+            steps = saved?.steps ?? [{ name: 'greeting', durationMs: 3000 }]
+            title = saved?.title ?? titles[slot]
+            tone = saved?.tone ?? 0
+            index = 0
+            show('edit')
+          })
+          if (step) {
+            row('resume', 2, () => show('edit'), `${localize('trick.resume')} ${title}`)
+            row('play', 3, play)
+            row('save', 4, () => show('confirm'))
+          }
+          row('home', 5, () => show('home'), localize('workshop.back'))
+        } else if (page === 'edit') {
+          row(
+            'next',
+            0,
+            () => {
+              index = (index + 1) % steps.length
+              render()
+            },
+            `${position}  ${localize('trick.next')}`,
+          )
+          row(
+            'change',
+            1,
+            () => {
+              step.name = names[(names.indexOf(step.name) + 1) % names.length]
+              render()
+            },
+            `${localize('trick.change')}  ${action}`,
+          )
+          row(
+            'wait',
+            2,
+            () => {
+              step.durationMs = step.durationMs === 5000 ? 3000 : step.durationMs + 1000
+              render()
+            },
+            `${localize('trick.wait')}  ${step.durationMs / 1000}s`,
+          )
+          row('order', 3, () => show('order'))
+          row('options', 4, () => show('options'))
+          row('back', 5, back)
+        } else if (page === 'order') {
+          text('step', `${position}  ${action}`, 0)
+          if (steps.length < 6)
+            row('add', 1, () => {
+              steps.splice(++index, 0, { name: 'nod', durationMs: 3000 })
+              show('edit')
+            })
+          if (steps.length > 1) {
+            row('move', 2, () => {
+              steps.splice(index, 1)
+              index = (index + 1) % (steps.length + 1)
+              steps.splice(index, 0, step)
+              show('edit')
+            })
+            row('remove', 3, () => {
+              steps.splice(index, 1)
+              index = Math.min(index, steps.length - 1)
+              show('edit')
+            })
+          }
+          row('resume', 5, () => show('edit'))
+        } else if (page === 'options') {
+          row(
+            'name',
+            0,
+            () => {
+              title = titles[(titles.indexOf(title) + 1) % titles.length]
+              render()
+            },
+            `${localize('trick.name')}  ${title}`,
+          )
+          row(
+            'tone',
+            1,
+            () => {
+              tone = tone === 0 ? 660 : tone === 660 ? 880 : 0
+              render()
+            },
+            `${localize('trick.tone')}  ${tone ? `${tone} Hz` : 'OFF'}`,
+          )
+          if (!service.settings().sound) text('mute', localize('trick.mute'), 72, 52)
+          row('resume', 5, () => show('edit'))
+        } else if (page === 'confirm') {
+          text('confirm', `#${slot + 1}  ${title}  ${localize('trick.confirm')}`, 12, 54)
+          row('save', 3, () => {
+            Preference.set('sc_workshop', key(), JSON.stringify(buildTrick(title, steps, tone)))
+            back()
+          })
+          row('cancel', 5, back)
+        } else {
+          text('busy', localize('trick.busy'), 10, 100)
+          row('back', 5, back)
+        }
+      }
       const render = () => {
         if (closed) return
         revision++
@@ -129,7 +318,8 @@ export function createWorkshopApp(service: WorkshopService): MiniAppDefinition {
           button('workshopStory', localize('workshop.story'), 0, () => show('story'))
           button('workshopInbox', localize('workshop.inbox'), 38, () => show('inbox'))
           button('workshopSettings', localize('workshop.settings'), 76, () => show('settings'))
-          text('workshopDeck', service.store.deck()?.title ?? localize('workshop.bundled'), 120, 50)
+          button('workshopTrick', localize('trick.title'), 114, () => show('trick'))
+          text('workshopDeck', service.store.deck()?.title ?? localize('workshop.bundled'), 148, 44)
         } else if (page === 'settings') {
           const settings = service.settings()
           ;(['gestures', 'sound', 'pet', 'receiving'] as const).forEach((key, index) => {
@@ -221,7 +411,7 @@ export function createWorkshopApp(service: WorkshopService): MiniAppDefinition {
             show('inbox')
           })
           button('revokeCancel', localize('workshop.back'), 164, () => show('inbox'))
-        }
+        } else editor()
         if (error || (service.status && page !== 'story' && page !== 'message')) {
           content.empty()
           text('workshopError', error || localize('workshop.failed'), 20, 110)

@@ -77,6 +77,31 @@ try {
   }
   await open('workshop')
   await capture('home')
+  await tap(140, 172)
+  await tap(140, 91)
+  await tap(140, 157)
+  await tap(140, 91)
+  await tap(140, 222)
+  await tap(140, 190)
+  await tap(140, 157)
+  const trick = await page.evaluate(() => JSON.parse(localStorage.getItem('stackchan.workshop.sc_workshop.trick0')))
+  assert.deepEqual(trick.cues, [
+    { at: 0, reaction: 'greeting' },
+    { at: 3000, motion: 'nod' },
+  ])
+  await tap(140, 157)
+  await page.clock.runFor(650)
+  assert(
+    (await page.getByRole('status').allTextContents()).some((text) => text.includes('パフォーマンス=studio')),
+    'LCD preview uses the Studio player'
+  )
+  await tap(160, 210)
+  await page.clock.runFor(650)
+  assert(
+    (await page.getByRole('status').allTextContents()).some((text) => text.includes('パフォーマンス=なし')),
+    'stop button ends LCD preview'
+  )
+  await open('workshop')
   await tap(140, 58)
   const initial = await image()
   await tap(140, 154)

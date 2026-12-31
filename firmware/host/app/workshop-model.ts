@@ -94,6 +94,39 @@ export function validateStudio(value: unknown): asserts value is StudioTimeline 
   }
 }
 
+/** The LCD editor leaves enough room for each complete catalog gesture. */
+export type TrickStep = { name: string; durationMs: number }
+
+export function buildTrick(title: string, steps: TrickStep[], tone: number) {
+  if (steps.length > 6 || ![0, 660, 880].includes(tone)) throw new Error('Invalid trick')
+  let durationMs = 0
+  const cues = steps.map((step) => {
+    if (![3000, 4000, 5000].includes(step.durationMs)) throw new Error('Invalid step duration')
+    const at = durationMs
+    durationMs += step.durationMs
+    return (STUDIO_REACTIONS as readonly string[]).includes(step.name)
+      ? { at, reaction: step.name }
+      : { at, motion: step.name }
+  })
+  const value: unknown = { version: 1, title, durationMs, cues, tone }
+  validateStudio(value)
+  return { ...value, tone }
+}
+
+export function readTrick(raw: unknown) {
+  if (typeof raw !== 'string' || raw.length > 512) throw new Error('Invalid trick')
+  const value = JSON.parse(raw)
+  validateStudio(value)
+  const steps = value.cues.map((cue, index) => ({
+    name: cue.reaction ?? cue.motion ?? '',
+    durationMs: (value.cues[index + 1]?.at ?? value.durationMs) - cue.at,
+  }))
+  const tone = (value as StudioTimeline & { tone: number }).tone
+  if (value.cues[0].at !== 0) throw new Error('Invalid start')
+  buildTrick(value.title, steps, tone)
+  return { title: value.title, steps, tone }
+}
+
 export type StoryScene = Readonly<{
   id: string
   text: string

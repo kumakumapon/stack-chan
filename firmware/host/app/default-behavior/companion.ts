@@ -64,14 +64,17 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
     get: () => Preference.get('sc_touch', 'state'),
     set: (value) => Preference.set('sc_touch', 'state', value),
   })
-  const isFree = (allowReaction = false, ownTone = false) =>
-    !closed &&
-    controller?.companionIdle !== false &&
-    !Modules.has('mod') &&
-    (ownTone || !robot.audio.isActive) &&
-    (allowReaction || !robot.reaction.status().active) &&
-    !robot.performance.status().active &&
-    (!remote || remote.state === 'standby' || remote.state === 'blocked')
+  const busyReason = (allowReaction = false, ownTone = false) => {
+    if (closed) return 'closed'
+    if (controller?.companionIdle === false) return 'screen'
+    if (Modules.has('mod')) return 'mod'
+    if (!ownTone && robot.audio.isActive) return 'audio'
+    if (!allowReaction && robot.reaction.status().active) return 'reaction'
+    if (robot.performance.status().active) return 'performance'
+    if (remote && remote.state !== 'standby' && remote.state !== 'blocked') return 'conversation'
+    return ''
+  }
+  const isFree = (allowReaction = false, ownTone = false) => !busyReason(allowReaction, ownTone)
   const canInteract = () =>
     !isCompanionIdleSuppressed(robot) && !battery?.isLow() && remote?.activationState !== 'active'
   const signal = installSignal(
@@ -439,33 +442,40 @@ export const installCompanion: NonNullable<StackchanAppBehavior['onContextCreate
             'doze',
           ] as const,
         }
+  const logIdle = (message: string) => {
+    if (typeof trace === 'function') trace(message)
+  }
   const schedule = () => {
-    idle = Timer.set(
-      () => {
-        if (
-          settings.idleReactions !== 0 &&
-          settings.idleReactions !== false &&
-          !isCompanionIdleSuppressed(robot) &&
-          Date.now() - lastAction >= 30000 &&
-          !carry.held &&
-          !signal.active() &&
-          isFree() &&
-          !signal.invite()
-        ) {
-          const quiet = timeContext()?.quiet === true
-          const { candidates } = getIdlePlan()
-          const fresh = candidates.filter((name) => name !== lastIdle)
-          // Quiet hours keep only the calmest reaction; low battery already narrows the candidates.
-          const names = quiet ? (['sleepy-yawn'] as const) : fresh.length > 0 ? fresh : candidates
-          const name = memory.choose(names, monotonicNow(), Math.random())
-          lastIdle = name
-          lastAction = Date.now()
-          robot.reaction.play(name, { intensity: quiet ? 0.1 : 0.2 })
-        }
-        if (!closed) schedule()
-      },
-      getIdlePlan().gapScale * (30000 + Math.floor(Math.random() * 60000)),
-    )
+    const delay = getIdlePlan().gapScale * (30000 + Math.floor(Math.random() * 60000))
+    logIdle(`[idle] scheduled ms=${delay} low=${!!battery?.isLow()}\n`)
+    idle = Timer.set(() => {
+      const blocked = () => {
+        if (settings.idleReactions === 0 || settings.idleReactions === false) return 'disabled'
+        if (isCompanionIdleSuppressed(robot)) return 'suppressed'
+        if (Date.now() - lastAction < 30000) return 'recent'
+        if (carry.held) return 'held'
+        if (signal.active()) return 'signal'
+        const busy = busyReason()
+        if (busy) return busy
+        if (signal.invite()) return 'invite'
+        return ''
+      }
+      const reason = blocked()
+      logIdle(`[idle] fired held=${carry.held} low=${!!battery?.isLow()} skip=${reason || 'none'}\n`)
+      if (!reason) {
+        const quiet = timeContext()?.quiet === true
+        const { candidates } = getIdlePlan()
+        const fresh = candidates.filter((name) => name !== lastIdle)
+        // Quiet hours keep only the calmest reaction; low battery already narrows the candidates.
+        const names = quiet ? (['sleepy-yawn'] as const) : fresh.length > 0 ? fresh : candidates
+        const name = memory.choose(names, monotonicNow(), Math.random())
+        lastIdle = name
+        lastAction = Date.now()
+        const result = robot.reaction.play(name, { intensity: quiet ? 0.1 : 0.2 })
+        logIdle(`[idle] selected=${name} result=${result?.ok === false ? result.error : 'ok'}\n`)
+      }
+      if (!closed) schedule()
+    }, delay)
   }
   schedule()
   robot.lifecycle.onClose?.(() => {

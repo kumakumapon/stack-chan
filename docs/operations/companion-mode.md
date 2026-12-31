@@ -105,6 +105,10 @@ Tap the face during recognition/speech or use **応答を中断 / Interrupt resp
 
 Gateway defaults to a short Japanese tabletop-robot personality; `agent.instructions` overrides it. Named `stackchan.react` and `stackchan.perform` tools use `{ "name": "delighted", "intensity": 0.7 }` and `{ "name": "cheer" }`, matching firmware tool schemas.
 
+## Tracing normal idle behavior (#40)
+
+Boot the standard firmware with no MOD installed, enable idle reactions, and leave the drawer closed on the face screen. Record the USB log from boot. Each `[idle] scheduled` line gives the delay in milliseconds and low-battery state. Allow up to 90 seconds, or 270 seconds at low battery. The `fired` line records the carry lock and skip reason. If eligible, `selected` reports the gesture and whether playback started. A successful start alone does not confirm visible motion. Check the face and neck, then test real head touches and open **遊ぶ → 性格と機嫌 → 今の様子**.
+
 ## Separate physical-device acceptance
 
 Hardware is not connected for this implementation. Track the acceptance checklist in [Issue #43](https://github.com/kumakumapon/stack-chan/issues/43). Before device release, validate the CoreS3 input channel polarity/level, intelligible STT, no speaker feedback, TTS completion timing, servo motion range, petting and tap behavior, Wi-Fi recovery, and repeated start/stop. Confirm USB mode after changing backends. CI checks release compilation and the generated CoreS3 linker module table, and the installer bundle stages that same release binary.
