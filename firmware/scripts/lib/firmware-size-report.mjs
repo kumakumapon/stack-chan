@@ -47,8 +47,6 @@ export const XS_MINIMUM_FREE_KEYS = 256
 export function xsKeyCapacity(source) {
   const definitions = [...source.matchAll(/^[ \t]*#[ \t]*define[ \t]+mxKeysCount[ \t]+([0-9]+)[ \t]*\r?$/gm)]
   if (definitions.length !== 1) throw new Error('Expected one generated mxKeysCount definition')
-  const symbols = [...source.matchAll(/"([#a-zA-Z_][a-zA-Z_0-9.#-]{2,64})"/g)].map((match) => match[1])
-  console.log('XS identifiers', [...new Set(symbols)].join(' '))
   const used = Number(definitions[0][1])
   if (!Number.isSafeInteger(used) || used <= 0 || used > XS_KEY_LIMIT) {
     throw new Error(`Invalid XS key count: ${used} (limit ${XS_KEY_LIMIT})`)
