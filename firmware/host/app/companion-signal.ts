@@ -35,8 +35,13 @@ export function installSignal(
   const ready = () => available(!!tone) && !quiet()
   const cancel = () => {
     claps = undefined
-    microphone?.stop()
+    const input = microphone
     microphone = undefined
+    try {
+      input?.stop()
+    } catch {
+      trace('[companion] microphone close failed\n')
+    }
     recorder = undefined
     game?.close()
     game = undefined
@@ -111,7 +116,12 @@ export function installSignal(
     })
     game.start()
   }
+  const radioBusy = () => {
+    const state = robot.audio.webRadio?.state
+    return state && state !== 'idle' && state !== 'error'
+  }
   const listen = (level: string) => {
+    if (radioBusy()) return notice('clap.busy')
     const detector = new Claps(level)
     const beats = detector.beats
     claps = detector
@@ -123,7 +133,7 @@ export function installSignal(
     const until = monotonicNow() + 20000
     const update = () => {
       if (claps !== detector) return
-      if (!available(!!tone, !!nod) || quiet()) return cancel()
+      if (!available(!!tone, !!nod) || quiet() || radioBusy()) return cancel()
       const now = monotonicNow()
       if (microphone) {
         if (failed) return notice('clap.error')
@@ -136,7 +146,11 @@ export function installSignal(
           return
         }
         // Release capture before the first reply, even when speakers are muted.
-        microphone.stop()
+        try {
+          microphone.stop()
+        } catch {
+          return notice('clap.error')
+        }
         microphone = undefined
         replay = now
       }

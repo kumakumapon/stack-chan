@@ -32,6 +32,7 @@
   "clap.stop": "停止",
   "clap.listening": "マイク検出中 頭で停止",
   "clap.reply": "お返し",
+  "clap.busy": "ラジオを止めてね",
   "clap.error": "マイクを確認してね",
   "clap.timeout": "音あそび終了",
   "signal.title": "ふたりの合図",

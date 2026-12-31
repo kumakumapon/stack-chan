@@ -20,6 +20,7 @@ export class Claps {
   }
 
   push(bytes: Uint8Array): void {
+    if (this.done) return
     for (let i = 0; i < bytes.length; i++) {
       if (this.#low < 0) {
         this.#low = bytes[i]

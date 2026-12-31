@@ -1,6 +1,7 @@
 import exchange from 'stackchan-gateway-browser'
 import { decodePCM } from 'stackchan-gateway-pcm'
 import Timer from 'timer'
+
 let owner
 export default function createMicrophone(onFrame, onError, local) {
   let timer
@@ -28,6 +29,7 @@ export default function createMicrophone(onFrame, onError, local) {
             else onFrame(result.payload)
           }
         } catch (error) {
+          stop()
           onError(String(error))
         }
       }, 20)

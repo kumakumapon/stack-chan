@@ -32,6 +32,7 @@
   "clap.stop": "Stop",
   "clap.listening": "Mic on - touch to stop",
   "clap.reply": "Echo",
+  "clap.busy": "Stop radio first",
   "clap.error": "Check microphone",
   "clap.timeout": "Sound play ended",
   "signal.title": "Our signal",

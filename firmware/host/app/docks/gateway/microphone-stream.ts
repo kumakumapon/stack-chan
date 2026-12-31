@@ -3,7 +3,7 @@ import { readMicrophone } from 'stackchan-gateway-microphone-read'
 import { encodePCM, PCMFramer } from 'stackchan-gateway-pcm'
 
 // A conversation can reclaim the device before its state notification reaches Companion.
-let releasePlay: (() => void) | undefined
+let owner: (() => void) | undefined
 
 export default function createMicrophone(
   onFrame: (payload: string) => void,
@@ -15,7 +15,7 @@ export default function createMicrophone(
   // Keep storage across turns instead of allocating an ArrayBuffer per read.
   const readBuffer = new Uint8Array(640)
   const stop = () => {
-    if (releasePlay === stop) releasePlay = undefined
+    if (owner === stop) owner = undefined
     const previous = input
     input = undefined
     previous?.close()
@@ -24,7 +24,8 @@ export default function createMicrophone(
     start() {
       if (input) return
       try {
-        if (!local) releasePlay?.()
+        if (local && owner) throw new Error('Microphone busy')
+        owner?.()
         let framer: PCMFramer | undefined
         const next = new AudioIn({
           channels: 1,
@@ -48,10 +49,8 @@ export default function createMicrophone(
                 else framer?.push(bytes)
               }
             } catch (error) {
-              const previous = input
-              input = undefined
               try {
-                previous?.close()
+                stop()
               } finally {
                 onError(`Mic ${stage}: ${String(error)}`)
               }
@@ -64,12 +63,11 @@ export default function createMicrophone(
         }
         input = next
         // 40 ms frames halve WebSocket message churn without changing PCM16 audio.
-        if (local) releasePlay = stop
-        else framer = new PCMFramer(next.channels, (bytes) => onFrame(encodePCM(bytes)), 1280)
+        owner = stop
+        if (!local) framer = new PCMFramer(next.channels, (bytes) => onFrame(encodePCM(bytes)), 1280)
         next.start()
       } catch (error) {
-        input?.close()
-        input = undefined
+        stop()
         onError(`Mic start: ${String(error)}`)
       }
     },
