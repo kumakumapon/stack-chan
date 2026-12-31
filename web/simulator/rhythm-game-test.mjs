@@ -140,7 +140,7 @@ try {
       // Feed a real browser video track from the native probe's 32x32 fixture.
       // The permission mock never opens a camera on the machine running this test.
       const fixture = readFileSync('../firmware/host/modules/camera/__tests__/frontal-face.txt', 'utf8')
-      await page.evaluate((sample) => {
+      const mockCamera = (sample) => {
         navigator.mediaDevices.getUserMedia = async () => {
           const canvas = document.createElement('canvas')
           canvas.width = 160
@@ -155,14 +155,22 @@ try {
           for (let y = 0; y < 80; y++) {
             for (let x = 0; x < 80; x++) {
               const v = alphabet.indexOf(sample[Math.floor(y / 2.5) * 32 + Math.floor(x / 2.5)]) * 4
-              ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'
+              ctx.fillStyle = `rgb(${v},${v},${v})`
               ctx.fillRect(x, y + 20, 1, 1)
             }
           }
-          track.requestFrame()
+          // Chromium can discard the first frame before video.play attaches.
+          // Keep publishing the same pixels until the host stops its track.
+          const frame = ctx.getImageData(0, 0, 160, 120)
+          const publish = setInterval(() => {
+            if (track.readyState === 'ended') return clearInterval(publish)
+            track.requestFrame()
+            ctx.putImageData(frame, 0, 0)
+          }, 100)
           return stream
         }
-      }, fixture.replace(/\s/g, ''))
+      }
+      await page.evaluate(mockCamera, fixture.replace(/\s/g, ''))
       // The drawer remembers Play from signal enrollment. Follow is its last action.
       await tap(160, 110)
       await tap(298, 22)
@@ -171,12 +179,16 @@ try {
       await tap(240, 218)
       const state = () => page.evaluate(() => globalThis.followTrack?.readyState)
       assert.equal(await state(), 'live', (await log()).slice(-1500))
-      for (let i = 0; i < 24; i++) {
+      const turn = /applyRotation y=0\.[0-9]+ .*time=0\.1\b/
+      for (let i = 0; i < 50; i++) {
         await page.clock.runFor(100)
-        if (/applyRotation.*time=0\.1\b/.test((await log()).split('[runtime-camera] start begin').at(-1))) break
+        // Video playback uses a separate clock from the simulated LCD.
+        await page.waitForTimeout(60)
+        const sessionLog = (await log()).split('[runtime-camera] start begin').at(-1)
+        if (turn.test(sessionLog) || (await state()) === 'ended') break
       }
-      const tracking = (await log()).split('[runtime-camera] start begin').at(-1)
-      assert.match(tracking, /applyRotation y=0\.[0-9]+ .*time=0\.1\b/, tracking.slice(-1500))
+      const output = await log()
+      assert.match(output.split('[runtime-camera] start begin').at(-1), turn, output.slice(-1800))
       await capture('follow')
       await tap(160, 214)
       await page.clock.runFor(300)
