@@ -28,6 +28,14 @@ With idle reactions enabled, the robot can occasionally initiate a saved signal 
 
 For CoreS3 acceptance, verify each gesture, replay with and without audible cues, interrupt with conversation and a Mini App, power-cycle after a complete batch, and verify the two reset actions independently.
 
+## Sound play (#82)
+
+Open **遊ぶ → 音あそび** and choose Start at normal sensitivity. Choose high for softer sounds or low in noisy rooms. The microphone indicator appears only for this round. Wait a moment, then clap or make one to four short sounds 180–890 ms apart. The device listens for at most 20 seconds. Touch the head or select Stop to cancel. Leaving the face screen or starting a conversation also ends the round.
+
+The detector uses 10 ms windows of local mono PCM16 at 16 kHz. It ignores the first 200 ms, rejects sustained sound, and stores only transient strengths and timing in memory. It cannot identify the source of a sound. No speech recognition, recording storage or network upload is involved. After four beats or about 900 ms without another onset the microphone closes **before** playback. Softer beats return a lower chirp and stronger beats a higher one. The last beat prompts a small nod or wink. Starting another round requires explicit input. Quiet hours, low battery and active conversations take priority.
+
+In the browser simulator enable microphone input and allow site access before starting. On CoreS3 verify all three sensitivity levels, pulse spacing, silence timeout, cancellation while listening and conversation takeover. Confirm the reply never triggers another recording.
+
 ## Personality and mood
 
 Open **遊ぶ → 性格と機嫌 → 今の様子** to see personality and current mood. Automatic learning starts balanced. A unique leader with at least three observations in the last 24 becomes the personality. At most one observation counts every 30 seconds per personality. The latest accepted interaction also sets a temporary mood for three minutes, even when learning is paused. Mood returns to neutral after a restart.

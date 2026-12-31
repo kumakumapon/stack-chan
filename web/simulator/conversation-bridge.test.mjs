@@ -72,3 +72,9 @@ test('controls and status cross the bridge without implementing a second session
   copy.state = 'listening'
   assert.equal(bridge.status.state, 'speaking')
 })
+
+test('local sound play requires microphone opt-in and does not open a socket', () => {
+  const { bridge, sockets } = harness()
+  assert.deepEqual(bridge.exchange({ action: 'mic-start', local: true }), { error: 'Microphone disabled' })
+  assert.equal(sockets.length, 0)
+})

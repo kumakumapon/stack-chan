@@ -220,6 +220,7 @@ export function createConversationBridge({ WebSocketClass = globalThis.WebSocket
           status = request.status
           return null
         case 'mic-start':
+          if (request.local && !config.microphone) return { error: 'Microphone disabled' }
           captureError = undefined
           void startMic()
           return null

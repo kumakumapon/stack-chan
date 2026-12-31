@@ -45,6 +45,7 @@
       "../../app/companion-interaction",
       "../../app/companion-memory",
       "../../app/companion-signal",
+      "../../app/companion-sound",
       "../../app/companion-time",
       "../../app/focus-timer",
       "../../app/focus-timer-model",

@@ -1,15 +1,31 @@
 import AudioIn from 'audio-in'
 import { readMicrophone } from 'stackchan-gateway-microphone-read'
 import { encodePCM, PCMFramer } from 'stackchan-gateway-pcm'
-export default function createMicrophone(onFrame: (payload: string) => void, onError: (message: string) => void) {
+
+// A conversation can reclaim the device before its state notification reaches Companion.
+let owner: (() => void) | undefined
+
+export default function createMicrophone(
+  onFrame: (payload: string) => void,
+  onError: (message: string) => void,
+  local?: (bytes: Uint8Array) => void,
+) {
   let input: AudioIn | undefined
   // AudioIn accepts a writable buffer and returns the number of bytes read.
   // Keep storage across turns instead of allocating an ArrayBuffer per read.
   const readBuffer = new Uint8Array(640)
+  const stop = () => {
+    if (owner === stop) owner = undefined
+    const previous = input
+    input = undefined
+    previous?.close()
+  }
   return {
     start() {
       if (input) return
       try {
+        if (local && owner) throw new Error('Microphone busy')
+        owner?.()
         let framer: PCMFramer | undefined
         const next = new AudioIn({
           channels: 1,
@@ -29,13 +45,12 @@ export default function createMicrophone(onFrame: (payload: string) => void, onE
                 if (!bytes) break
                 remaining -= bytes.byteLength
                 stage = 'frame/send'
-                framer?.push(bytes)
+                if (local) local(bytes)
+                else framer?.push(bytes)
               }
             } catch (error) {
-              const previous = input
-              input = undefined
               try {
-                previous?.close()
+                stop()
               } finally {
                 onError(`Mic ${stage}: ${String(error)}`)
               }
@@ -48,24 +63,14 @@ export default function createMicrophone(onFrame: (payload: string) => void, onE
         }
         input = next
         // 40 ms frames halve WebSocket message churn without changing PCM16 audio.
-        framer = new PCMFramer(
-          next.channels,
-          (bytes) => {
-            onFrame(encodePCM(bytes))
-          },
-          1280,
-        )
+        owner = stop
+        if (!local) framer = new PCMFramer(next.channels, (bytes) => onFrame(encodePCM(bytes)), 1280)
         next.start()
       } catch (error) {
-        input?.close()
-        input = undefined
+        stop()
         onError(`Mic start: ${String(error)}`)
       }
     },
-    stop() {
-      const previous = input
-      input = undefined
-      previous?.close()
-    },
+    stop,
   }
 }
