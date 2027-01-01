@@ -14,7 +14,7 @@ export function installWeather(
   quiet: () => boolean,
   speechSupported: boolean,
 ) {
-  const label = (name: string) => localize('weather.' + name)
+  const label = (name: string) => localize(`weather.${name}`)
   const group = label('title')
   let settings = readWeatherSettings(undefined)
   try {
@@ -33,6 +33,7 @@ export function installWeather(
   let speaking = false
   const cancel = () => {
     generation++
+    pending = false
     if (watch) Timer.clear(watch)
     watch = undefined
     if (balloon) robot.ui.removeEffect(balloon)
@@ -60,17 +61,17 @@ export function installWeather(
     const region = settings.region
     if (!region) return show(label('choose'))
     pending = true
-    show(label('loading'), 12000)
+    show(label('loading'), 16000)
     try {
       const raw = await workshopFor(robot).request('weather', { region })
       if (id !== generation || !available()) return
       const report = weatherReport(raw, region, Date.now())
       if (report.status === 'failed') return show(label('failed'))
-      const header = label(region) + ' ' + label('at') + ' ' + report.time + ' JST'
-      if (report.status === 'stale') return show(header + '\n' + label('stale') + '\nOpen-Meteo')
+      const header = `${label(region)} ${label('at')} ${report.time} JST`
+      if (report.status === 'stale') return show(`${header}\n${label('stale')}\nOpen-Meteo`)
       const message = label(report.advice)
-      const details = label('chance') + ' ' + report.rain + '%  ' + report.low + '-' + report.high + ' C'
-      show(header + '\n' + details + '\n' + message + '\nOpen-Meteo')
+      const details = `${label('chance')} ${report.rain}%  ${report.low}-${report.high} C`
+      show(`${header}\n${details}\n${message}\nOpen-Meteo`)
       const name = report.advice === 'mild' ? 'happy-sparkle' : 'nose-boop'
       const result = robot.reaction.playOwned?.(name, { intensity: 0.2, restore: true })
       if (result?.ok) {
@@ -89,7 +90,7 @@ export function installWeather(
     } catch (error) {
       if (id === generation && available()) show(label(weatherError(error)))
     } finally {
-      pending = false
+      if (id === generation) pending = false
     }
   }
 
@@ -133,7 +134,7 @@ export function installWeather(
   for (const key of ['triple', 'speak'] as const) {
     if (key === 'speak' && !speechSupported) continue
     robot.drawer.addDrawerButton({
-      key: 'weather-' + key,
+      key: `weather-${key}`,
       group,
       label: label(key),
       kind: 'toggle',
@@ -144,7 +145,7 @@ export function installWeather(
           robot.ui.closeDrawer()
           show(label('choose'))
         }
-        robot.drawer.setDrawerButtonState('weather-' + key, settings[key])
+        robot.drawer.setDrawerButtonState(`weather-${key}`, settings[key])
       },
     })
   }

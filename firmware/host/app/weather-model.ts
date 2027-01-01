@@ -47,7 +47,7 @@ export function weatherReport(raw: unknown, region: string, clock: number): Repo
   if (!valid(now, epoch, 4102444800000) || !valid(fetchedAt, epoch, now)) return failed
   const minutes = (Math.floor(fetchedAt / 60000) + 540) % 1440
   const two = (n: number) => (n < 10 ? '0' : '') + n
-  const time = two(Math.floor(minutes / 60)) + ':' + two(minutes % 60)
+  const time = `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`
   if (data.status === 'stale' || now - fetchedAt >= 600000 || (clock >= epoch && Math.abs(clock - now) > 600000))
     return { status: 'stale', time }
   if (!valid(rain, 0, 100) || !valid(low, -90, 65) || !valid(high, low, 65)) return failed

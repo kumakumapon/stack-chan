@@ -337,6 +337,7 @@ test('a favorite stroke retains its direction and asks for more only on a specia
   assert.equal(requests, 1)
   assert.deepEqual(h.names(), Array(5).fill('look-touch-left'))
 })
+
 test('only an opted-in triple tap replaces the normal tickle, never a hold or a busy interaction', () => {
   let calls = 0
   const enabled = () => {
@@ -350,7 +351,8 @@ test('only an opted-in triple tap replaces the normal tickle, never a hold or a 
     h.advance(400)
     return h.names()
   }
-  assert.deepEqual(fire(3, () => false), ['tickled'])
+  const disabled = () => false
+  assert.deepEqual(fire(3, disabled), ['tickled'])
   assert.deepEqual(fire(3, enabled), [])
   assert.deepEqual(fire(4, enabled), ['tickled'])
   assert.deepEqual(fire(2, enabled), ['tickled'])

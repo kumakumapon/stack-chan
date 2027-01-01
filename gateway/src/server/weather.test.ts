@@ -76,3 +76,22 @@ test('old forecast, malformed or missing data and provider outages never yield a
   assert.equal(result.status, 'failed')
   assert.equal('rain' in result, false)
 })
+
+test('briefly cache provider failures and retry only on a subsequent request', async () => {
+  let clock = base
+  let requests = 0
+  const forecast = createWeather(
+    () => clock,
+    async () => {
+      requests++
+      return requests === 1 ? new Response(null, { status: 503 }) : Response.json({ hourly })
+    },
+  )
+  assert.equal((await forecast('tokyo')).status, 'failed')
+  clock += 59000
+  assert.equal((await forecast('tokyo')).status, 'failed')
+  assert.equal(requests, 1)
+  clock += 1000
+  assert.equal((await forecast('tokyo')).status, 'ok')
+  assert.equal(requests, 2)
+})

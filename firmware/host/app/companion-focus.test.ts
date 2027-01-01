@@ -16,6 +16,10 @@ writeAliasPackage(hostRoot, 'companion-interaction', resolve(appRoot, 'companion
 writeAliasPackage(hostRoot, 'companion-memory', resolve(appRoot, 'companion-memory.js'))
 writeAliasPackage(hostRoot, 'companion-signal', resolve(hostRoot, 'app/companion-signal.ts'))
 writeAliasPackage(hostRoot, 'companion-sound', resolve(hostRoot, 'app/companion-sound.ts'))
+writeAliasPackage(hostRoot, 'companion-weather', resolve(hostRoot, 'app/companion-weather.ts'))
+writeAliasPackage(hostRoot, 'weather-model', resolve(appRoot, 'weather-model.js'))
+const workshopStub = resolve(hostRoot, 'app/default-behavior/__tests__/face-init/workshop-stub.ts')
+writeAliasPackage(hostRoot, 'workshop-service', workshopStub)
 writeAliasPackage(hostRoot, 'memory-game', resolve(appRoot, 'memory-game.js'))
 writeAliasPackage(hostRoot, 'rhythm-game', resolve(appRoot, 'rhythm-game.js'))
 writeAliasPackage(hostRoot, 'monotonic-clock', resolve(hostRoot, 'app/monotonic-clock.ts'))
@@ -909,5 +913,105 @@ test('a favorite rub invites another touch briefly, without nudging the user dur
     resetPreference()
     Timer.reset()
     Time.reset()
+  }
+})
+
+test('weather settings gate requests, supersede old regions and drop results after leaving the face', async () => {
+  const { resetPreference } = await import('../modules/testing/fakes/preference.js')
+  const { service } = (await import(pathToFileURL(workshopStub).href)) as {
+    service: { request(action: string, body: { region: string }): Promise<unknown> }
+  }
+  const realNow = Date.now
+  const previous = service.request
+  const originalTrace = globalThis.trace
+  const requests: { region: string; reply(value: unknown): void }[] = []
+  const speech: string[] = []
+  const effects = new Set<{ text: string }>()
+  const controller = { companionIdle: true }
+  type Button = { key: string; callback(robot: unknown, value?: string): void }
+  const buttons = new Map<string, Button>()
+  let close: (() => void) | undefined
+  const robot = {
+    ui: {
+      application: { behavior: controller },
+      addEffect: (effect: { text: string }) => effects.add(effect),
+      removeEffect: (effect: { text: string }) => effects.delete(effect),
+      closeDrawer() {},
+    },
+    conversation: {},
+    audio: {
+      isActive: false,
+      async say(text: string) {
+        speech.push(text)
+      },
+    },
+    reaction: { status: () => ({ active: null }) },
+    performance: { status: () => ({ active: null }) },
+    drawer: {
+      addDrawerButton: (button: Button) => buttons.set(button.key, button),
+      setDrawerButtonState() {},
+    },
+    lifecycle: {
+      onClose(handler: () => void) {
+        close = handler
+      },
+    },
+  }
+  const press = (key: string, value?: string) => buttons.get(`weather-${key}`)?.callback(robot, value)
+  const report = async (index: number) => {
+    const { reply, region } = requests[index]
+    const now = realNow()
+    reply({ status: 'ok', region, now, fetchedAt: now, rain: 90, low: 5, high: 12 })
+    await Promise.resolve()
+  }
+  try {
+    Timer.reset()
+    resetModules()
+    resetPreference()
+    globalThis.trace = () => undefined
+    service.request = (action, { region }) => {
+      assert.equal(action, 'weather')
+      return new Promise((reply) => requests.push({ region, reply }))
+    }
+    const companion = { greetingOnBoot: false, idleReactions: false, quietHours: false }
+    installCompanion(robot, { config: { companion, tts: { type: 'stackchan-voice' } } })
+    press('check')
+    press('region', 'tokyo')
+    assert.equal(requests.length, 0)
+    press('check')
+    press('region', 'osaka')
+    press('check')
+    const cities = requests.map((request) => request.region)
+    assert.deepEqual(cities, ['tokyo', 'osaka'])
+    await report(1)
+    await report(0)
+    assert.equal(effects.size, 1)
+    assert.match([...effects][0].text, /weather\.osaka.*JST[\s\S]*weather\.rain/)
+    assert.equal(speech.length, 0)
+    press('speak')
+    press('check')
+    await report(2)
+    assert.deepEqual(speech, ['weather.rain'])
+    companion.quietHours = true
+    Date.now = () => 0
+    press('check')
+    await report(3)
+    assert.match([...effects][0].text, /weather\.rain/)
+    assert.equal(speech.length, 1, 'unsynced quiet hours should suppress speech but keep the advice')
+    Date.now = realNow
+    companion.quietHours = false
+    press('check')
+    controller.companionIdle = false
+    Timer.advance(200)
+    await report(4)
+    assert.equal(effects.size, 0)
+    assert.equal(speech.length, 1)
+  } finally {
+    close?.()
+    Date.now = realNow
+    service.request = previous
+    globalThis.trace = originalTrace
+    resetPreference()
+    Timer.reset()
   }
 })
