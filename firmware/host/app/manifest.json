@@ -47,6 +47,8 @@
       "./companion-signal",
       "./companion-sound",
       "./companion-time",
+      "./companion-weather",
+      "./weather-model",
       "./focus-timer",
       "./focus-timer-model",
       "./focus-timer-service",

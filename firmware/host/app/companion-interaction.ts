@@ -12,6 +12,7 @@ type Variant = 'tap' | 'double' | 'hold'
 type InteractionDependencies = {
   memory?: TouchMemory
   more?(): void
+  triple?(): boolean
   now(): number
   available(): boolean
   intensity(): number
@@ -75,10 +76,20 @@ export class CompanionInteraction {
       this.#clear('hold')
       if (pressed && this.#swiped && this.#stroke) this.#scheduleStroke()
       if (!pressed || this.#swiped || this.#held || !event.tap) return
-      this.#taps = Math.min(3, this.#taps + 1)
+      this.#taps = Math.min(4, this.#taps + 1)
       this.#schedule('taps', 350, () => {
         const taps = this.#taps
         this.#taps = 0
+        if (
+          taps === 3 &&
+          this.#available() &&
+          !this.#deps.reaction.status().active &&
+          this.#deps.now() >= this.#nextAction &&
+          this.#deps.triple?.()
+        ) {
+          this.#nextAction = this.#deps.now() + 900
+          return
+        }
         if (taps > 1) this.#alternate('double', ['tickled', 'happy-sparkle'])
         else this.#alternate('tap', ['head-hello', 'nose-boop'])
       })

@@ -35,6 +35,9 @@
     "preference": "../../../../modules/testing/fakes/preference",
     "rhythm-game": "../../../rhythm-game",
     "companion-time": "../../../companion-time",
+    "companion-weather": "../../../companion-weather",
+    "weather-model": "../../../weather-model",
+    "workshop-service": "./workshop-stub",
     "modules": "$(MODULES)/base/modules/modules",
     "imu": "./imu-stub",
     "main": "./face-init.test"

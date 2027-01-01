@@ -28,6 +28,16 @@ With idle reactions enabled, the robot can occasionally initiate a saved signal 
 
 For CoreS3 acceptance, verify each gesture, replay with and without audible cues, interrupt with conversation and a Mini App, power-cycle after a complete batch, and verify the two reset actions independently.
 
+## Going out and weather (#84)
+
+Set up the [LAN Gateway](../../gateway/INBOX_ja.md) with an explicit device ID and token. The device uses the inbox transport even if routine message polling is off. Under **天気 → 地域を選ぶ**, select a Japanese city, then choose **お出かけ前に**. The device starts with no city. **未設定** clears the region and both optional controls. The simulator uses the Workshop receiving form for its Gateway connection.
+
+- **頭を3回タップ** lets three quick head taps request the same report. It is off by default. Long presses retain their normal reaction. Wait until the face is idle before asking.
+- **読み上げ** is opt-in for speech engines that accept text. The fetch time, forecast and advice stay visible without speech. Quiet hours suppress reading aloud.
+- The time is the original Gateway retrieval time in JST. The forecast uses the highest hourly precipitation probability and temperature range for the next three hourly endpoints. The umbrella reminder takes priority at 40% or more, followed by heat at 30°C or above, then cold at 5°C or below. These are suggestions, not warnings. Incomplete, old or unavailable forecasts give no advice.
+
+The Gateway contacts [Open-Meteo](https://open-meteo.com/) on demand using city-centre coordinates. It caches results in memory per city for up to ten minutes, ending at the next hour. See the [data licence](https://creativecommons.org/licenses/by/4.0/) and [API terms](https://open-meteo.com/en/terms). The free endpoint is for non-commercial use. The weather request does not start the microphone or the conversation agent.
+
 ## Face following and welcome back (#83)
 
 With the head near centre and the robot idle, select **遊ぶ → 顔を追う** (camera icon). The mode is off at boot and never resumes automatically. In the simulator, allow camera access. This mode requires live frames and will not substitute the preview test pattern. Head touch pauses while the camera is open. Tap **カメラ使用中・停止** on the LCD to stop, including while permission is pending. Conversation, manual actions and leaving the face screen take priority. Quiet hours, low battery or being carried can prevent activation.

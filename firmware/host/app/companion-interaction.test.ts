@@ -5,7 +5,7 @@ import type { ReactionName } from '../modules/reaction/reaction-types.js'
 import { CompanionInteraction } from './companion-interaction.js'
 import { TouchMemory } from './companion-memory.js'
 
-function harness(memory?: TouchMemory, more?: () => void) {
+function harness(memory?: TouchMemory, more?: () => void, triple?: () => boolean) {
   let now = 0
   let available = true
   let intensity = 0.25
@@ -17,6 +17,7 @@ function harness(memory?: TouchMemory, more?: () => void) {
   const interaction = new CompanionInteraction({
     memory,
     more,
+    triple,
     now: () => now,
     available: () => available,
     intensity: () => intensity,
@@ -335,4 +336,28 @@ test('a favorite stroke retains its direction and asks for more only on a specia
   }
   assert.equal(requests, 1)
   assert.deepEqual(h.names(), Array(5).fill('look-touch-left'))
+})
+test('only an opted-in triple tap replaces the normal tickle, never a hold or a busy interaction', () => {
+  let calls = 0
+  const enabled = () => {
+    calls++
+    return true
+  }
+  const fire = (count: number, action?: () => boolean, busy = false) => {
+    const h = harness(undefined, undefined, action)
+    for (let i = 0; i < count; i++) h.tap()
+    if (busy) h.busy()
+    h.advance(400)
+    return h.names()
+  }
+  assert.deepEqual(fire(3, () => false), ['tickled'])
+  assert.deepEqual(fire(3, enabled), [])
+  assert.deepEqual(fire(4, enabled), ['tickled'])
+  assert.deepEqual(fire(2, enabled), ['tickled'])
+  assert.deepEqual(fire(3, enabled, true), [])
+  const hold = harness(undefined, undefined, enabled)
+  hold.send('press')
+  hold.advance(950)
+  assert.deepEqual(hold.names(), ['head-cuddle'])
+  assert.equal(calls, 1)
 })
