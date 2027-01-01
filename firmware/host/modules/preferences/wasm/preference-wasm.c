@@ -178,7 +178,7 @@ void xs_workshop_preference(xsMachine* the) {
     try {
       const input = JSON.parse(UTF8ToString($0));
       const action = input.action; const domain = input.domain; const key = input.key; const value = input.value;
-      if (!'sc_deck sc_workshop sc_inbox sc_activity sc_quiz sc_quicktap sc_fortune sc_touch'.split(' ').includes(domain) ||
+      if (!'sc_deck sc_workshop sc_inbox sc_activity sc_quiz sc_quicktap sc_fortune sc_touch sc_weather'.split(' ').includes(domain) ||
           (!/^(state|meta|b[01]c[0-9][0-9]?)$/.test(key) && !(domain === 'sc_workshop' && /^trick[0-2]$/.test(key))))
         throw Error('Invalid workshop key');
       const name = 'stackchan.workshop.' + domain + '.' + key;

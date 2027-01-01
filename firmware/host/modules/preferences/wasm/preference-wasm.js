@@ -27,6 +27,7 @@ const workshop = (domain, key) => {
     'sc_quicktap',
     'sc_fortune',
     'sc_touch',
+    'sc_weather',
   ]
   if (!domains.includes(domain)) return undefined
   const call = (action, value) => {

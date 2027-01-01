@@ -48,6 +48,8 @@
       "../../app/companion-signal",
       "../../app/companion-sound",
       "../../app/companion-time",
+      "../../app/companion-weather",
+      "../../app/weather-model",
       "../../app/focus-timer",
       "../../app/focus-timer-model",
       "../../app/focus-timer-service",

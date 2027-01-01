@@ -8,7 +8,21 @@ import { resolveChromium, startPreview } from '../test-preview-server.mjs'
 import { launcherRow, tapLauncherRow } from './lcd-test-helpers.mjs'
 
 const { baseUrl, server } = await startPreview({ port: 8107 })
-const inbox = createInbox({ devices: [{ deviceId: 'stackchan-01', token: 'test-secret' }] })
+let forecasts = 0
+const inbox = createInbox({
+  devices: [{ deviceId: 'stackchan-01', token: 'test-secret' }],
+  weatherFetch: async () => {
+    forecasts++
+    const start = Math.floor(Date.now() / 3600000) * 3600
+    return Response.json({
+      hourly: {
+        time: [0, 1, 2, 3, 4].map((step) => start + step * 3600),
+        precipitation_probability: [0, 5, 75, 15, 0],
+        temperature_2m: [20, 20, 22, 21, 22],
+      },
+    })
+  },
+})
 let pairingCode
 // Observe the real gateway result without depending on Chromium retaining the
 // body of an already-consumed WASM fetch response in its DevTools cache.
@@ -180,6 +194,27 @@ try {
     await page.clock.runFor(100)
   }
   assert(polls > 0, 'independent inbox transport polls without starting conversation')
+  // Weather uses this same authenticated server without starting a conversation.
+  await tap(160, 110)
+  await tap(298, 22)
+  await page.clock.runFor(300)
+  await tap(240, 110) // Weather
+  await tap(240, 114) // Region
+  await tap(240, 110) // Tokyo
+  const weather = await page.evaluate(() => JSON.parse(localStorage.getItem('stackchan.workshop.sc_weather.state')))
+  const log = () => page.getByRole('log').innerText()
+  assert.deepEqual(weather, { region: 'tokyo', speak: false, triple: false }, (await log()).slice(-1300))
+  assert.equal(forecasts, 0, 'selecting a region must not contact Open-Meteo')
+  await tap(240, 66) // Going out
+  for (let i = 0; i < 25 && !(await log()).includes('[weather] displayed rain'); i++) {
+    await page.waitForTimeout(60)
+    await page.clock.runFor(100)
+  }
+  assert.equal(forecasts, 1, (await log()).slice(-1500))
+  assert.match(await log(), /\[weather\] displayed rain/, (await log()).slice(-1500))
+  await capture('weather')
+  await page.clock.runFor(8500)
+  console.log('[Weather] saved city, on-demand Gateway request and umbrella advice passed')
   inbox.build('stackchan-01', 'test-secret', 'build-1')
   assert.equal(inbox.build('stackchan-01', 'test-secret', 'build-1').accepted, false)
   await page.clock.fastForward(5000)

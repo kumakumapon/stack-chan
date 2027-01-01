@@ -13,6 +13,7 @@ import {
   isQuietHours,
   normalizeQuietMinute,
 } from 'companion-time'
+import { installWeather } from 'companion-weather'
 import { localize } from 'localization'
 import Modules from 'modules'
 import { monotonicNow } from 'monotonic-clock'
@@ -356,7 +357,23 @@ export function installCompanion(
       return true
     },
   })
+  const weather = Modules.has('mod')
+    ? undefined
+    : installWeather(
+        robot,
+        (ownReaction, speaking) =>
+          isFree(ownReaction, speaking) &&
+          canInteract() &&
+          !carry.held &&
+          !carry.stopTracking &&
+          !signal.active() &&
+          !interaction?.reserved &&
+          !noticeBalloon,
+        () => timeContext()?.quiet ?? (settings.quietHours === 1 || settings.quietHours === true),
+        (options?.config?.tts?.type ?? 'local') !== 'local',
+      )
   interaction = new CompanionInteraction({
+    triple: weather?.triple,
     memory,
     more: signal.more,
     now: monotonicNow,
@@ -468,6 +485,7 @@ export function installCompanion(
         if (Date.now() - lastAction < 30000) return 'recent'
         if (carry.held) return 'held'
         if (carry.stopTracking) return 'camera'
+        if (weather?.active()) return 'weather'
         if (signal.active()) return 'signal'
         const busy = busyReason()
         if (busy) return busy
@@ -501,6 +519,7 @@ export function installCompanion(
     carry.stopTracking?.()
     signal.cancel()
     memory.flush()
+    weather?.cancel()
     interaction?.close()
     Timer.clear(boot)
     if (idle) Timer.clear(idle)

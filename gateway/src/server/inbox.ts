@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DeviceCredential } from '../config.ts'
+import { createWeather } from './weather.ts'
 
 export const MESSAGE_PRESETS = { thanks: 'ありがとう', rest: 'おつかれさま', hello: 'こんにちは' } as const
 type Preset = keyof typeof MESSAGE_PRESETS
@@ -21,12 +22,19 @@ type Device = {
   pair?: { code: string; expiresAt: number; attempts: number }
   senders: Map<string, string>
 }
-type Options = { devices: DeviceCredential[]; sharedToken?: string; now?: () => number; random?: () => string }
+type Options = {
+  devices: DeviceCredential[]
+  sharedToken?: string
+  now?: () => number
+  random?: () => string
+  weatherFetch?: typeof fetch
+}
 const idPattern = /^[a-zA-Z0-9_-]{1,64}$/
 
 /** Isolated from conversation sessions: polling never starts an Agent or a microphone. */
 export function createInbox(options: Options) {
   const now = options.now ?? Date.now
+  const forecast = createWeather(now, options.weatherFetch)
   const random = options.random ?? (() => randomBytes(24).toString('hex'))
   const states = new Map<string, Device>()
   const credentials = new Map(options.devices.map((item) => [item.deviceId, item.token ?? options.sharedToken]))
@@ -61,6 +69,10 @@ export function createInbox(options: Options) {
     return true
   }
   return {
+    weather(id: string, token: unknown, region: unknown) {
+      authenticate(id, token)
+      return forecast(region)
+    },
     device(id: string, token: unknown, action: string, input: Record<string, unknown> = {}) {
       const device = authenticate(id, token)
       if (action === 'poll') {
@@ -213,6 +225,7 @@ export async function handleInbox(
     if (action === 'claim') result = inbox.claim(input.deviceId, input.code, input.name)
     else if (action === 'send') result = inbox.send(input.deviceId, token, input.id, input.preset)
     else if (action === 'status') result = inbox.status(input.deviceId, token)
+    else if (action === 'weather') result = await inbox.weather(input.deviceId, token, input.region)
     else if (action === 'build') result = inbox.build(input.deviceId, token, input.id)
     else result = inbox.device(input.deviceId, token, action, input)
     response.end(JSON.stringify(result))
