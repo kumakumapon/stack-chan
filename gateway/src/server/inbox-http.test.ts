@@ -4,7 +4,14 @@ import test from 'node:test'
 import { createInbox, handleInbox } from './inbox.ts'
 
 test('HTTP inbox enforces authentication, exact origins and bounded payloads', async (t) => {
-  const inbox = createInbox({ devices: [{ deviceId: 'robot', token: 'secret' }] })
+  let forecasts = 0
+  const inbox = createInbox({
+    devices: [{ deviceId: 'robot', token: 'secret' }],
+    weatherFetch: async () => {
+      forecasts++
+      return new Response(null, { status: 503 })
+    },
+  })
   const server = createServer((req, res) => {
     void handleInbox(req, res, inbox, ['http://localhost:5173']).then((handled) => {
       if (!handled) res.writeHead(404).end()
@@ -20,6 +27,15 @@ test('HTTP inbox enforces authentication, exact origins and bounded payloads', a
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
     })
+  const weather = { deviceId: 'robot', region: 'tokyo' }
+  const auth = { authorization: 'Bearer secret' }
+  assert.equal((await post('weather', weather)).status, 401)
+  assert.equal((await post('weather', { ...weather, region: '__proto__' }, auth)).status, 400)
+  assert.equal(forecasts, 0)
+  const failure = await post('weather', weather, auth)
+  assert.equal(failure.status, 200)
+  assert.equal(((await failure.json()) as { status: string }).status, 'failed')
+  assert.equal(forecasts, 1)
   assert.equal((await post('poll', { deviceId: 'robot' })).status, 401)
   assert.equal(
     (await post('poll', { deviceId: 'robot' }, { authorization: 'Bearer secret', origin: 'http://evil.local' })).status,
